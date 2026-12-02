@@ -6,7 +6,8 @@ A4 용지 단위로 정리하고, 화면에 보이는 그대로 출력하는 메
 - 머리글·바닥글·쪽 번호, 여백·줄 간격, 표 열 너비 조절, 이미지 크기 조절
 - 메모 고정·드래그 정렬·그룹(폴더), 휴지통(30일 보관)
 - 버전 기록(예전 내용 미리 보기·되돌리기), 읽기 전용 공유 링크
-- 본문 이미지는 R2에 따로 저장, 오프라인에서도 열고 편집 (연결되면 자동 저장)
+- 본문 이미지·프로필 이미지는 KV에 따로 저장, 오프라인에서도 열고 편집 (연결되면 자동 저장)
+- 파일 보관함: 아무 파일이나 올려 두고 다른 기기에서 내려받기 (KV, 파일 하나 25MB · 모두 700MB)
 - 아이디 로그인, 비밀번호 찾기(메일), 프로필 이미지(끌어다 놓기·자르기), 메모는 계정에 저장되어 어느 기기에서든 같은 내용
 
 ## 기술 스택
@@ -17,7 +18,7 @@ A4 용지 단위로 정리하고, 화면에 보이는 그대로 출력하는 메
 | 서버 | TypeScript, [Hono](https://hono.dev) |
 | 인증 | [Better Auth](https://better-auth.com) (username 플러그인, PBKDF2 해시) |
 | DB | Cloudflare D1 + [Drizzle ORM](https://orm.drizzle.team) |
-| 파일 | Cloudflare R2 (본문 이미지) |
+| 파일 | Cloudflare Workers KV (본문 이미지, 프로필 이미지, 파일 보관함 — 무료 플랜, 결제 수단 불필요) |
 | 메일 | [Resend](https://resend.com) (비밀번호 재설정) |
 | 예약 작업 | Cron Trigger (매일 정리) |
 | 화면 | `knowledge-notes/index.html` 단일 파일 (추후 React로 전환 예정) |
@@ -35,7 +36,8 @@ notes/
 │  ├─ auth/index.ts          Better Auth 설정
 │  ├─ auth/password.ts       비밀번호 해시 (PBKDF2)
 │  ├─ routes/notes.ts        메모 API (/api/data, /api/sync, 버전 기록, 공유 링크)
-│  ├─ routes/images.ts       본문 이미지 (R2)
+│  ├─ routes/images.ts       본문 이미지 (KV)
+│  ├─ routes/files.ts        파일 보관함 (KV)
 │  ├─ routes/public.ts       로그인 없이 쓰는 API
 │  ├─ jobs/cleanup.ts        매일 정리 작업
 │  ├─ mail.ts                메일 보내기 (Resend)
@@ -85,8 +87,11 @@ npm run dev                      # http://localhost:8787
 | `GET /api/notes/:id/versions` · `/versions/:vid` | 버전 기록 목록 · 내용 |
 | `GET` · `POST` · `DELETE /api/notes/:id/share` | 공유 링크 상태 · 만들기 · 끊기 |
 | `POST /api/images` | 이미지 올리기 (본문에 이미지 파일, 5MB 이하) → `{ url: "/img/<id>" }` |
-| `GET /img/:id` | 이미지 (로그인 불필요, 추측할 수 없는 주소) |
-| `GET /api/config` | 켜진 기능 `{ passwordReset, images }` |
+| `GET /img/:id` · `/av/:id` | 본문 이미지 · 프로필 이미지 (로그인 불필요, 추측할 수 없는 주소) |
+| `GET /api/files` | 파일 보관함 목록 · 사용량 (로그인 필요) |
+| `POST /api/files` | 파일 올리기 (본문에 파일 내용, 이름은 `X-File-Name` 헤더에 URL 인코딩, 25MB 이하) |
+| `GET` · `DELETE /api/files/:id` | 내려받기 · 삭제 |
+| `GET /api/config` | 켜진 기능 `{ passwordReset, images, files }` |
 | `POST /api/password-reset` | 비밀번호 재설정 메일 요청 `{ login: 아이디 또는 이메일 }` |
 | `POST /api/auth/reset-password` | 새 비밀번호 `{ newPassword, token }` |
 | `GET /api/public/share/:token` | 공유 링크로 연 메모 (읽기 전용). 화면 주소는 `/s/:token` |

@@ -47,14 +47,14 @@
     }
   ],
 
-  // R2 버킷 연결 (본문 이미지 저장). 코드에서는 env.IMAGES 로 쓴다
-  //  처음 한 번: Cloudflare 대시보드에서 R2를 켠 뒤 `npx wrangler r2 bucket create notes-images`
-  //  로컬(npm run dev)에서는 wrangler가 컴퓨터 안에 가짜 버킷을 만들어 주므로 따로 할 일이 없다
-  //  ※ 지금은 계정에 R2가 켜져 있지 않아 꺼 둔다. 꺼져 있으면 이미지는 예전처럼 note 본문에 들어간다.
-  //    R2를 켜고 버킷을 만든 뒤 아래 세 줄의 주석을 풀고 다시 배포한다 (DEPLOY.md 1-3a)
-  // "r2_buckets": [
-  //   { "binding": "IMAGES", "bucket_name": "notes-images" }
-  // ],
+  // KV 저장소 연결 (본문 이미지 · 파일 보관함 · 프로필 이미지). 코드에서는 env.BLOBS 로 쓴다
+  //  무료 플랜 그대로(결제 수단 없이) 쓸 수 있다. 무료 한도: 저장 1GB, 쓰기·삭제 하루 1,000번, 읽기 하루 10만 번, 값 하나 25MB
+  //  키: img/<id> (본문 이미지), file/<userId>/<id> (파일 보관함), av/<id> (프로필 이미지)
+  //  처음 한 번: `npx wrangler kv namespace create notes-blobs` → 나온 id를 아래에 넣는다
+  //  로컬(npm run dev)에서는 wrangler가 컴퓨터 안에 가짜 저장소를 만들어 주므로 따로 할 일이 없다
+  "kv_namespaces": [
+    { "binding": "BLOBS", "id": "9f6d07a2b22f4a63a1344c5ce94c8b5c" }
+  ],
 
   // 정리 작업 시각 (UTC 기준 매일 18:17 = 한국 시간 새벽 3:17). src/jobs/cleanup.ts
   "triggers": { "crons": ["17 18 * * *"] },

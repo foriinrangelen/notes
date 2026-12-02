@@ -4,7 +4,7 @@
  * ============================================================================
  *
  *  1) 휴지통에 들어간 지 30일 지난 note를 완전히 지운다 (버전 기록·공유 링크 포함)
- *  2) 어떤 note·버전 기록에도 쓰이지 않는 이미지를 R2와 DB에서 지운다
+ *  2) 어떤 note·버전 기록에도 쓰이지 않는 이미지를 KV와 DB에서 지운다 (KV 무료 삭제는 하루 1,000번 → 회차마다 100개까지)
  *     (올린 지 하루 안 된 이미지는 아직 저장 전일 수 있어서 건드리지 않는다)
  *  3) 만료된 토큰(비밀번호 재설정 등)과 오래된 시도 횟수 기록을 지운다
  *
@@ -40,7 +40,7 @@ export async function cleanup(env: Env) {
   }
 
   // 2) 쓰이지 않는 이미지: 같은 사용자의 note·버전 기록 본문에 "/img/<id>"가 없으면 지운다
-  if (env.IMAGES) {
+  if (env.BLOBS) {
     // 확인한 지 가장 오래된 것부터 100개씩 돌아가며 확인한다
     const candidates = await db.select({ id: image.id, userId: image.userId }).from(image)
       .where(lt(image.createdAt, now - DAY)).orderBy(image.checkedAt).limit(100);
