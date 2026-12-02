@@ -1,0 +1,222 @@
+# CLAUDE.md — 프로젝트 인수인계 (새 세션은 이 파일부터 읽는다)
+
+이 파일은 이전 Claude Code 세션이 끝나도 다음 세션이 같은 맥락으로 이어서 일할 수 있도록 정리한 인수인계 문서다.
+Claude Code는 이 폴더에서 세션을 열면 이 파일을 자동으로 읽는다. 내용이 실제 코드와 다르면 **코드가 맞다** — 확인 후 이 파일도 고친다.
+
+마지막 갱신: 2026-12-02 (PR #5 머지 · 운영 배포 직후)
+
+---
+
+## 1. 프로젝트 한눈에
+
+- **무엇:** A4 용지 단위로 정리하고, 화면에 보이는 그대로 출력하는 메모(notes) 웹앱. 서식 편집(워드처럼) / 마크다운 편집 전환, 자동 쪽 나눔, 출력·PDF.
+- **운영 주소:** https://notes.kyyyy8629.workers.dev (Cloudflare Workers, workers.dev 서브도메인)
+- **저장소:** GitHub `foriinrangelen/notes` (사용자가 **비공개**로 바꿈). 기본 브랜치 `main`.
+- **로컬 폴더:** `C:\Users\SAMSUNG\Desktop\notes` (Windows, PowerShell 기본 + Git Bash 사용 가능)
+- **버전:** `package.json` 1.0.0, 태그는 아직 없음.
+
+## 2. 사용자와 일하는 규칙 (꼭 지킬 것)
+
+1. **답은 한국어로.** 사용자는 한국어로 지시한다. 설명은 쉬운 말로, 결과 요약은 짧게.
+2. **결과물을 먼저 보여 준다.** 기능을 만들면 로컬 미리보기(아래 6장)에서 직접 확인하고 스크린샷·확인 내용을 보고한다.
+   사용자의 원래 지시: "배포나 푸쉬는 하지 말고 먼저 결과물 보여줘".
+3. **커밋 · 푸시 · PR · 머지 · 배포는 사용자가 그때그때 시킬 때만.** 한 번 허락했다고 다음에도 하는 게 아니다.
+   - `main`에서 바로 작업하지 말고 브랜치(`feature/…`, `chore/…`)를 만든다.
+   - 사용자가 "머지까지/배포까지"라고 하면: PR 생성 → CI 통과 확인(`gh pr checks <번호> --watch`) → `gh pr merge <번호> --merge` → `main` pull → `npm run deploy`.
+   - 커밋 메시지 끝에 `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`, PR 본문 끝에 `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
+4. **사용자가 만든 note는 건드리지 않는다.** 시험은 "이미지 크기조절 테스트" note에서 하고 **저장하지 않고 취소**한다. ("dsdsds"→"제목", "쪽 설정 예시" 등은 사용자/예시 데이터)
+   - 서버 API 시험은 admin 계정 대신 로컬에 임시 계정을 만들어서 한다(6-4).
+5. **비밀값을 출력하거나 커밋하지 않는다.** `.dev.vars`, `.test-account`, 토큰, 비밀번호. 비밀값은 로컬 `.dev.vars` 또는 `npx wrangler secret put`으로만.
+   생성한 계정 정보를 채팅에 다시 적지 않는다. 사용자의 이메일 등 개인정보를 외부 요청에 넣지 않는다.
+6. **결제 · 계정 설정은 사용자가 직접.** (예: R2 활성화에는 결제 수단 등록이 필요해서 KV로 바꿨다 → 9장)
+7. 사용자가 고르게 할 일(방법 선택, 커밋 여부 등)이 있으면 답 끝에 질문 하나로 묻는다.
+
+## 3. 기술 스택
+
+| 영역 | 사용 |
+|---|---|
+| 런타임 · 배포 | Cloudflare Workers (정적 파일 + API를 Worker 하나로). `wrangler` 4.x |
+| 서버 | TypeScript, Hono 4 |
+| 인증 | Better Auth 1.7 (username 플러그인, PBKDF2 해시 — `src/auth/password.ts`) |
+| DB | Cloudflare D1 (`notes-db`) + Drizzle ORM 0.45, 마이그레이션은 drizzle-kit |
+| 파일 | **Cloudflare Workers KV** (`notes-blobs`, 바인딩 `BLOBS`): 본문 이미지 · 프로필 이미지 · 파일 보관함 |
+| 메일 | Resend API (비밀번호 재설정). 운영에는 키가 **아직 없음** |
+| 예약 작업 | Cron Trigger `17 18 * * *` (UTC = 한국 03:17) |
+| 화면 | `knowledge-notes/index.html` **단일 파일** (HTML·CSS·JS 약 4,300줄, 프레임워크 없음) + `sw.js` |
+
+Node 22 이상. TypeScript 7.
+
+## 4. 폴더 · 파일 지도
+
+```
+notes/
+├─ CLAUDE.md                  ← 이 파일 (인수인계)
+├─ README.md                  기능 · 명령어 · API 표 (사용자용)
+├─ DEPLOY.md                  배포 · 운영 가이드 (Cloudflare 준비, 비밀값, KV, Cron, GitHub Actions)
+├─ wrangler.jsonc             Worker 설정: name "notes", assets, D1, KV, vars, cron
+├─ worker-configuration.d.ts  `npm run cf-typegen`이 만든 Env 타입 (wrangler.jsonc 바꾸면 다시 생성)
+├─ drizzle.config.ts          마이그레이션 생성 설정
+├─ .claude/launch.json        로컬 미리보기 서버 설정 (Git에 올라감). settings.local.json만 제외
+├─ .github/workflows/         ci.yml (PR·브랜치 검사), deploy.yml (main push 시 배포 — 토큰 없으면 건너뜀)
+├─ docs/usage-guide.json      "사용법" 예시 note (seed:local이 넣음)
+├─ scripts/seed-local.mjs     로컬 테스트 계정 + 예시 notes 만들기 (.test-account에 저장)
+├─ migrations/                0000_init, 0001_page_settings, 0002_trash_versions_share_images, 0003_cloud_files
+├─ knowledge-notes/           화면(정적 파일)
+│  ├─ index.html              앱 전체
+│  ├─ sw.js                   서비스 워커 (캐시 이름 knotes-shell-v3)
+│  └─ _headers                보안 헤더 + "/", "/index.html", "/sw.js" no-cache
+└─ src/                       서버
+   ├─ index.ts                진입점: 미들웨어(CSRF·로그인), 라우트 연결, 프로필 이미지 처리, /img /av /s 라우트, scheduled
+   ├─ auth/index.ts           Better Auth 설정 (baseURL = BETTER_AUTH_URL || 접속 주소, 시도 제한, 재설정 메일)
+   ├─ auth/password.ts        PBKDF2
+   ├─ routes/notes.ts         /api/data, /api/sync, 버전 기록, 공유 링크, randomToken()
+   ├─ routes/images.ts        /api/images, serveBlob()/serveImage(), sniff(), deleteImage()
+   ├─ routes/files.ts         /api/files (파일 보관함)
+   ├─ routes/public.ts        /api/config, /api/password-reset, /api/public/share/:token
+   ├─ jobs/cleanup.ts         매일 정리 (휴지통 30일, 안 쓰는 이미지 100개씩, 만료 토큰)
+   ├─ mail.ts                 Resend 발송 (키 없으면 로컬에서는 터미널에 링크 출력)
+   ├─ db/schema.ts            테이블 정의
+   ├─ types.ts                AppEnv (Bindings/Variables)
+   └─ env.d.ts                선택 비밀값 타입 (RESEND_API_KEY?)
+```
+
+## 5. Cloudflare 리소스 · 설정
+
+| 항목 | 값 |
+|---|---|
+| Worker 이름 | `notes` → 주소 `notes.<계정 서브도메인>.workers.dev` |
+| D1 | `notes-db`, id `a2d4fd49-1ec6-4e99-8a69-bc5432378d07` |
+| KV | `notes-blobs`, id `9f6d07a2b22f4a63a1344c5ce94c8b5c`, 바인딩 `BLOBS` |
+| vars | `PASSWORD_ITERATIONS="50000"`, `BETTER_AUTH_URL=""`(빈 값 = 접속 주소 사용), `MAIL_FROM="Notes <onboarding@resend.dev>"` |
+| 비밀값 | `BETTER_AUTH_SECRET` (운영에 설정됨), `RESEND_API_KEY` (**운영에 없음** → 비밀번호 찾기 꺼짐) |
+| R2 | 쓰지 않음. 계정에 R2가 꺼져 있고 켜려면 결제 수단 필요 |
+| 로그인 | 이 PC의 wrangler는 OAuth로 로그인돼 있음 (`npx wrangler whoami`) |
+
+KV 키 규칙: `img/<id>` 본문 이미지, `av/<id>` 프로필 이미지, `file/<userId>/<id>` 파일 보관함.
+KV 무료 한도: 저장 1GB, 쓰기·삭제 하루 1,000번, 읽기 하루 10만 번, 값 하나 25MB. 전 세계 반영까지 최대 약 1분.
+
+## 6. 로컬 개발 · 확인 방법
+
+### 6-1. 실행
+```powershell
+npm install
+Copy-Item .dev.vars.example .dev.vars   # 처음 한 번, BETTER_AUTH_SECRET을 긴 무작위 값으로
+npm run db:migrate:local
+npm run dev                             # http://localhost:8787
+```
+- Claude 데스크톱 앱에서는 Bash로 서버를 띄우지 말고 **preview_start `{name: "knowledge-notes"}`** 를 쓴다 (`.claude/launch.json`: `node node_modules/wrangler/bin/wrangler.js dev --port 8787 --test-scheduled`).
+- `wrangler.jsonc`의 바인딩을 바꾸면 미리보기 서버를 **껐다 켜야** 한다 (preview_stop → preview_start).
+- 정리 작업 시험: `http://localhost:8787/__scheduled`.
+
+### 6-2. 로컬 계정
+- 사용자가 요청해서 만든 로컬 **admin** 계정으로 미리보기에 로그인돼 있다 (비밀번호는 사용자가 안다 — 채팅에 적지 말 것).
+- `npm run seed:local`은 `tester` 계정을 만들고 `.test-account`(Git 제외)에 정보를 저장, 예시 notes를 넣는다.
+- 이전 세션이 API 시험용으로 만든 `kvtest…` 임시 계정 2개가 로컬 DB에 있다 (지워도 됨).
+
+### 6-3. 검사
+```powershell
+npm run check        # 타입 검사 + 업로드 없는 배포 점검 (CI와 같음)
+```
+- 화면 JS 문법 검사: index.html의 가장 긴 `<script>` 내용을 파일로 빼서 `node --check`.
+- 스키마를 바꾸면 `npm run db:generate -- --name 이름` → `migrations/`에 SQL 생성 → `npm run db:migrate:local`. CI가 마이그레이션 누락을 잡는다.
+
+### 6-4. 미리보기 시험 요령 (겪은 함정)
+- 브라우저 창 크기를 에뮬레이션(resize_window)하면 스크린샷 좌표가 축소된다 → **클릭은 좌표 대신 `find`/`read_page`의 ref로**.
+- 자바스크립트로 커서를 옮긴 직후 버튼을 누르면 `selectionchange`가 아직 안 돌아서 예전 위치에 적용된다 → 150ms쯤 기다린 뒤 클릭.
+- 끝나면 `resize_window {preset: "desktop"}`으로 되돌린다. 편집 시험은 **취소 → 버리기**.
+- 서버 API 시험은 Python(urllib) 스크립트로 임시 계정을 만들어서 한다. Better Auth 쿠키 요청에는 **`Origin` 헤더가 필수**(없으면 403 MISSING_OR_NULL_ORIGIN). 쓰기 요청에는 `X-Requested-With: knotes`.
+- 큰 파일 수정은 scratchpad에 Python 스크립트를 써서 `python -I script.py`로 실행(문자열 정확히 1번 나오는지 assert). Git Bash heredoc 안의 한글·따옴표가 깨지는 경우가 있어 **Write 도구로 스크립트 파일을 만드는 편이 안전**하다.
+- 커밋 시 CRLF→LF 경고는 무시해도 된다.
+
+## 7. 배포 방법
+
+- GitHub의 Deploy 워크플로는 `CLOUDFLARE_API_TOKEN` Secret이 **없어서 배포 단계를 건너뛴다.** 실제 배포는 이 PC에서:
+```powershell
+git switch main; git pull
+$env:CI = "true"; npm run deploy   # 타입 검사 → 운영 D1 마이그레이션 → wrangler deploy
+```
+  (Git Bash에서는 `CI=true npm run deploy`. CI=true면 마이그레이션 확인 질문에 자동으로 yes)
+- 배포 후 확인: `curl https://notes.kyyyy8629.workers.dev/api/config` → `{"passwordReset":false,"images":true,"files":true}`, `/api/files`는 로그인 없이 401.
+- 운영에서 계정을 새로 만들어 시험하지 않는다(사용자 허락 없이).
+
+## 8. 데이터 구조
+
+### D1 테이블 (`src/db/schema.ts`)
+- Better Auth: `user`(image 칸 = `/av/<id>` 또는 예전 data URL), `session`, `account`, `verification`, `rate_limit`
+- `note`: id, userId, title, html, layout(`doc`|`blank`), pinned, groupId, margin(`normal`|`narrow`|`tight`), lineHeight, header, footer(null=자동), pageNum(`total`|`plain`|`dash`|`none`), createdAt, updatedAt, deletedAt(휴지통)
+- `note_group`, `note_version`(버전 기록), `share`(공유 링크 토큰), `image`(본문 이미지 목록, checkedAt), `cloud_file`(파일 보관함: id, userId, name, size, createdAt)
+
+### API (모두 `src/index.ts`에서 연결)
+| 주소 | 설명 |
+|---|---|
+| `/api/auth/*` | Better Auth (가입 `sign-up/email`, 로그인 `sign-in/username`, 로그아웃, 세션, 비밀번호 변경·재설정) |
+| `POST /api/auth/update-user` | 이름 변경, 프로필 이미지(data URL 받아 KV에 저장 → `/av/<id>`, 응답에 `image` 추가) |
+| `GET /api/data`, `POST /api/sync` | notes · 그룹 불러오기 / 바뀐 것만 저장 |
+| `/api/notes/:id/versions[/:vid]`, `/api/notes/:id/share` | 버전 기록, 공유 링크 |
+| `POST /api/images`, `GET /img/:id` | 본문 이미지 (5MB, 사용자당 200MB) |
+| `GET /av/:id` | 프로필 이미지 |
+| `GET/POST /api/files`, `GET/DELETE /api/files/:id` | 파일 보관함 (25MB, 사용자당 700MB, 500개). 이름은 `X-File-Name`(URL 인코딩) |
+| `GET /api/config` | `{ passwordReset, images, files }` |
+| `POST /api/password-reset`, `GET /api/public/share/:token`, `/s/:token` | 로그인 없이 쓰는 것 |
+
+보안: 쓰기 요청은 같은 출처 + `X-Requested-With: knotes` 헤더 확인(CSRF), `/api/*` 응답은 `Cache-Control: no-store`, 이미지·파일 응답은 `nosniff` + `sandbox` CSP, 파일은 항상 attachment로 내려보냄.
+
+## 9. 화면(`knowledge-notes/index.html`) 구조
+
+섹션 주석 `/* ---------- 이름 ---------- */`으로 나뉜다 (줄 번호는 대략):
+CSS(1~770) → HTML sanitizer(~780) → 마크다운↔HTML(~920, ~1024) → Storage(~1117) → 서버 통신 `api()`(~1163) → 오프라인 저장 IndexedDB(~1266) → 계정(~1382) → Helpers(~1499) → A4 pagination · 쪽 설정(~1527) → Render(~1686) → 그룹 · 메뉴 → **Editor(~2272)** → 표 편집(~2635) → Actions → 휴지통 → 버전 기록 → 공유 링크 → Events(~3287) → 이미지 크기조절(~3450) → 공용 창 `openModal()`(~3635) → 프로필 이미지 창(~3666) → **파일 보관함(~3845)** → 로그인(~4077) → Init(~4300)
+
+핵심 요소:
+- **위쪽 편집 막대** `editToolbar()`: 뒤로, 서식/마크다운 전환, 쪽수, 저장 상태, 취소, 저장, 출력.
+- **서식 도구 막대** `FMTBAR` (`#fmtbar`, `.tb-grp` 무리, 좁으면 두 줄로 접힘 / 휴대폰은 한 줄 가로 스크롤):
+  되돌리기 | 문단 스타일 `#blockSel` | 글자 크기 −/`#sizeSel`/+ | B I U S 글자색 형광펜 서식지우기 | **정렬 버튼 4개** | 링크 이미지 표 구분선 쪽나눔 | **쪽 설정**(`PAGE_CONTROLS`: 여백 `#marginSel`, 줄 간격 `#lhSel`, "머리글·바닥글" 버튼 → `openPageSetup()` 창).
+  `PAGE_CONTROLS`는 마크다운 막대 `MDBAR`에도 들어간다. 글머리·번호·체크리스트 버튼은 사용자 요청으로 **없앰**.
+- **표 막대** `#tblBar`: 커서가 표 안에 있으면 표 위에 뜬다 (`placeTblBar()`): 위/아래 행, 왼쪽/오른쪽 열, 행·열 삭제, 열 너비 같게, 표 삭제. 열 경계를 끌어 너비 조절(`<colgroup>` %).
+- **쪽 설정 창**: 여백 · 줄 간격 · 머리글 · 바닥글(자동/직접/없음) · 쪽 번호 + 작은 A4 미리보기(`drawPagePreview()`), 적용 = `applyPageSetup()` → `changePageSetting()` → `syncPageControls()`.
+- **바닥글 자동** = `footLabel(n)`: 제목, 빈 문서(layout `blank`, 새 note 기본값)는 **첫 줄**(`firstText`).
+- **왼쪽 아래**: `.side-row`에 휴지통 `#trashBtn` + 파일 보관함 `#cloudBtn`(config.files일 때만), 그 아래 계정 버튼 `#acctBtn`(메뉴: 프로필 이미지, 이름, 비밀번호, 가져오기/내보내기, 로그아웃 등).
+- **파일 보관함** `openCloud()`: 끌어다 놓기/고르기(여러 개, XHR로 진행률, 한 번에 하나씩), 내려받기 링크, 삭제는 두 번 누름(3초), 사용량 막대. 로그아웃 시 올리기 중단.
+- **프로필 이미지 창**: 끌어다 놓기·붙여넣기 → 자르기(이동·확대·회전, 미리보기) → 256px JPEG data URL을 update-user로 보냄 → 서버가 `/av/<id>`로 바꿔 돌려줌.
+- **오프라인**: notes는 IndexedDB(`knotes`/`kv`, 키 `u:<userId>`), 서비스 워커가 화면은 network-first(no-cache), `/img/`·`/av/`는 cache-first(`knotes-img`). `sw.js`를 바꾸면 `SHELL` 숫자를 올린다.
+- UI 용어: 메모를 **"note / notes"**(영어 단어)로 표기한다 (예: "새 note", "notes 4개"). 바꾸지 말 것.
+- 사용법 도움말 표는 `renderHelp()` 안에 있다. 기능을 바꾸면 같이 고친다.
+
+## 10. 지금까지의 작업 기록
+
+| PR / 커밋 | 내용 |
+|---|---|
+| 006536f | v1.0.0 첫 커밋 |
+| 60972bd | 운영 D1 · workers.dev 설정 |
+| 3ca9828 | 쪽 설정, 프로필 이미지, note/notes 용어 |
+| PR #3 (acb3d16) | 이미지 저장 · 크기조절, 휴지통, 버전 기록, 공유 링크 · PDF, 표 편집, 머리글/바닥글/쪽 번호, 오프라인 편집, 비밀번호 재설정 메일, 프로필 이미지 끌어다 놓기 · 자르기, 도구 막대 재설계, 바닥글 자동=제목/첫 줄 |
+| PR #4 (7d07760) | `.claude/launch.json`을 Git에 포함 |
+| PR #5 (ce8c90b) | 파일 보관함 + 이미지 · 프로필 이미지 · 파일을 R2 → **KV**로 이전, 마이그레이션 0003 |
+
+모두 운영에 배포됨 (마지막 배포 버전 id `369fd489-…`).
+원격에 머지된 브랜치(`feature/page-settings-avatar`, `chore/claude-config`, `feature/cloud-files`)가 남아 있다 — 지워도 됨(사용자에게 물어볼 것).
+
+## 11. 남은 일 · 아이디어 (사용자가 시키면)
+
+결정 대기:
+- **워커 주소 변경**: 사용자가 방법을 물어봄. 선택지 ① 계정 서브도메인 변경(대시보드, 사용자가 직접) ② `wrangler.jsonc`의 `name` 변경 → 새 워커가 생기므로 `BETTER_AUTH_SECRET` 등 비밀값을 새 워커에 다시 넣고 예전 워커 삭제 ③ 내 도메인 연결(+ `BETTER_AUTH_URL` 고정). 주소가 바뀌면 다시 로그인 필요, 예전 공유 링크 깨짐, 오프라인 저장본은 새로 받음.
+- **Claude 세션 기록 옮기기**: 세션 기록은 `C:\Users\SAMSUNG\.claude\projects\C--Users-SAMSUNG-Desktop-notes\`(약 28MB)에 있고 저장소에 없음. 사용자가 "우선 놔두라"고 함. 기록에 이메일 · 로컬 테스트 계정 정보가 있으니 공개 장소에 올리지 말 것.
+- **RESEND_API_KEY**: 넣으면 비밀번호 찾기가 켜진다 (`npx wrangler secret put RESEND_API_KEY`, 사용자가 직접 값 입력). 다른 사람에게 보내려면 Resend 도메인 인증 + `MAIL_FROM` 변경.
+- Dependabot PR #1, #2 (actions/checkout, setup-node 4→7) 열려 있음.
+
+이전 세션이 제안했지만 사용자가 아직 고르지 않은 것:
+- 표 편집(행·열 추가/삭제)이 **Ctrl+Z로 되돌려지지 않음** (DOM 직접 조작이라 실행 취소 기록에 안 남음) — 버그.
+- 표 머리글을 **첫 열**에도 둘 수 있게 (표 막대에 "머리글 행 / 머리글 열" 토글). 머리글 열이 있는 표는 마크다운으로 못 나타내므로 HTML로 둠. 사용자가 한 번 요청했다가 되돌림 → 다시 시킬 때 진행.
+- 고르기 목록에 기본값 표시 ("1.7 (기본)", "보통 (기본)", "10.5 (기본)") — 도구 막대가 1440px에서도 두 줄이 될 수 있음. 위와 같이 보류.
+- 여러 기기 동시 편집 시 나중 저장이 덮어씀 → 저장 시 충돌 경고.
+- 글꼴 고르기, 목차 자동 생성, 문서 템플릿, 찾기·바꾸기, 정렬 단축키, 회원 탈퇴(KV 파일도 삭제), 이메일 인증.
+  (사용자가 "있으면 좋을 기능은 만들지 말라"고 한 적이 있음 → 먼저 묻고 시킨 것만)
+
+## 12. 알아 둘 함정
+
+- KV는 eventually consistent: 올린 직후 먼 지역 기기에서 잠깐 404일 수 있다.
+- 이미지 응답 ETag = id → `If-None-Match` 맞으면 KV를 읽지 않고 304 (하루 읽기 한도 절약). 이미지 · 프로필은 바뀌면 새 id.
+- admin 계정의 기존 프로필 이미지는 예전 방식(data URL을 user.image에 직접 저장) — 다음에 바꿀 때 KV로 옮겨진다. 화면은 두 방식 모두 표시.
+- `_headers`의 no-cache 설정과 서비스 워커의 `cache: 'no-cache'` 덕분에 배포 후 새 화면이 바로 나온다. 이미 열린 탭은 새로 고침 한 번 필요할 수 있다.
+- CSP: `connect-src 'self'`, `img-src 'self' data: https:`. 외부 스크립트 없음.
+- Workers 무료 플랜: 요청 본문 100MB, 메모리 128MB → 파일 보관함 25MB는 메모리에 받아서 KV에 넣는다.
+- 바인딩을 바꾸면 `npm run cf-typegen`으로 `worker-configuration.d.ts`를 다시 만든다 (선택 비밀값 타입은 `src/env.d.ts`).
