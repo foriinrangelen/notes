@@ -14,6 +14,11 @@
   // Worker 이름. 배포 주소가 https://notes.<계정 하위 도메인>.workers.dev 가 된다
   "name": "notes",
 
+  // https://notes.<계정 하위 도메인>.workers.dev 주소를 켠다 (내 도메인을 연결한 뒤 끄고 싶으면 false)
+  "workers_dev": true,
+  // 버전마다 생기는 미리보기 주소는 끈다. 같은 DB를 쓰는 다른 주소가 생기지 않게 해서 로그인 주소를 하나로 유지
+  "preview_urls": false,
+
   // 서버 코드 시작 파일 (TypeScript는 wrangler가 알아서 변환)
   "main": "src/index.ts",
 
@@ -34,9 +39,8 @@
     {
       "binding": "DB",
       "database_name": "notes-db",
-      // 처음 배포 전에 `npx wrangler d1 create notes-db` 결과로 나온 database_id로 바꾼다 (DEPLOY.md 1-2단계)
-      // (로컬 개발은 이 값이 그대로여도 동작한다)
-      "database_id": "REPLACE_WITH_D1_DATABASE_ID",
+      // `npx wrangler d1 create notes-db`로 만든 운영 DB의 id (비밀값이 아니라 공개돼도 괜찮다)
+      "database_id": "a2d4fd49-1ec6-4e99-8a69-bc5432378d07",
       "migrations_dir": "migrations"
     }
   ],
