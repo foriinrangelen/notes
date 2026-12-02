@@ -2161,6 +2161,7 @@
           <tr><td><kbd>/</kbd></td><td>검색창으로 이동</td></tr>
           <tr><td><kbd>Enter</kbd></td><td>편집 시작 (보기 화면 · 목록에서)</td></tr>
           <tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd></td><td>저장하고 계속 편집</td></tr>
+          <tr><td><kbd>F5</kbd></td><td>편집 중: 커서 위치에 지금 시각 넣기 (예: 2026-12-02 15:15). 편집 중이 아니면 새로 고침</td></tr>
           <tr><td><kbd>Esc</kbd></td><td>편집 취소 · 창 닫기</td></tr>
           <tr><td><kbd>Delete</kbd></td><td>목록에서 고른 note를 휴지통으로</td></tr>
           <tr><td><kbd>Ctrl</kbd>+<kbd>P</kbd></td><td>출력</td></tr>
@@ -2496,6 +2497,27 @@
     try { document.execCommand('styleWithCSS', false, true); } catch (e) {}
     document.execCommand(cmd, false, val);
     afterEdit();
+  }
+
+  /* F5 = 지금 시각 넣기 (메모장처럼). 모양: 2026-12-02 15:15
+     편집 중일 때만 동작한다. 커서가 있는 칸(본문 · 제목 · 마크다운 · 창 안의 입력 칸)에 넣고, Ctrl+Z로 되돌릴 수 있다 */
+  const nowStamp = () => {
+    const d = new Date(), p = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  };
+  function insertNow() {
+    const text = nowStamp(), ae = document.activeElement;
+    const field = ae && (ae.tagName === 'TEXTAREA' || (ae.tagName === 'INPUT' && /^(text|search)$/.test(ae.type)));
+    if (field || (ae && ae.id === 'edTitle')) { // 입력 칸 · 제목: 그 자리에 넣는다 (input 이벤트가 나서 미리보기도 바뀐다)
+      if (!document.execCommand('insertText', false, text) && field) {
+        ae.setRangeText(text, ae.selectionStart, ae.selectionEnd, 'end');
+        ae.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      return;
+    }
+    if (!$('#modal').hidden || !$('#dlg').hidden) return; // 창이 열려 있는데 입력 칸이 아니면 넣지 않는다
+    if (state.mode === 'md' && $('#mdText')) { $('#mdText').focus(); document.execCommand('insertText', false, text); return; }
+    if ($('#edBody')) exec('insertText', text); // 서식 편집: 마지막 커서 위치에
   }
 
   function updateToolbarState() {
@@ -3995,6 +4017,12 @@
   });
 
   document.addEventListener('keydown', (e) => {
+    // F5: 편집 중이면 새로 고침 대신 지금 시각을 넣는다. 편집 중이 아니면 브라우저 새로 고침 그대로 (Ctrl+F5도 그대로)
+    if (e.key === 'F5' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && state.editing && !document.body.classList.contains('locked')) {
+      e.preventDefault();
+      insertNow();
+      return;
+    }
     if (!$('#dlg').hidden) { // 창이 열려 있으면 Enter=확인, Esc=취소만 처리
       if (e.key === 'Escape') { e.preventDefault(); closeDlg(false); }
       else if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); closeDlg(true); }
