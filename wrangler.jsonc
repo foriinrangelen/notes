@@ -1,0 +1,58 @@
+// ============================================================================
+//  Cloudflare Workers 배포 설정 (wrangler가 읽는 파일)
+// ============================================================================
+//  - 화면: knowledge-notes/ 폴더를 정적 파일로 배포 (요청 수 제한 없이 무료)
+//  - 서버: src/index.ts (Hono + Better Auth) 가 /api/* 요청을 처리
+//  - DB:   D1 데이터베이스 "notes-db" (Drizzle 마이그레이션: migrations/)
+//
+//  이 파일을 고친 뒤에는 `npm run cf-typegen`으로 env 타입(worker-configuration.d.ts)을 다시 만든다.
+//  배포 절차는 DEPLOY.md 참고.
+// ============================================================================
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+
+  // Worker 이름. 배포 주소가 https://notes.<계정 하위 도메인>.workers.dev 가 된다
+  "name": "notes",
+
+  // 서버 코드 시작 파일 (TypeScript는 wrangler가 알아서 변환)
+  "main": "src/index.ts",
+
+  // 이 날짜 기준의 Workers 동작을 쓴다. 올리면 새 기능이 켜지지만 동작이 바뀔 수 있으니 테스트 후 올린다
+  "compatibility_date": "2026-11-01",
+
+  // Better Auth가 Node.js 호환 기능(AsyncLocalStorage 등)을 쓴다
+  "compatibility_flags": ["nodejs_compat"],
+
+  // 화면 파일. 요청 주소에 맞는 파일이 있으면 서버 코드를 거치지 않고 바로 내보낸다
+  "assets": {
+    "directory": "./knowledge-notes",
+    "binding": "ASSETS"
+  },
+
+  // D1 데이터베이스 연결. 코드에서는 env.DB 로 쓴다
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "notes-db",
+      // 처음 배포 전에 `npx wrangler d1 create notes-db` 결과로 나온 database_id로 바꾼다 (DEPLOY.md 1-2단계)
+      // (로컬 개발은 이 값이 그대로여도 동작한다)
+      "database_id": "REPLACE_WITH_D1_DATABASE_ID",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  // 환경 변수 (공개돼도 괜찮은 값만). 코드에서는 env.이름 으로 쓴다
+  "vars": {
+    // 비밀번호 해시(PBKDF2) 반복 횟수. 무료 플랜 CPU 한도에 맞춘 값. 유료 플랜이면 100000까지 올려도 된다
+    "PASSWORD_ITERATIONS": "50000",
+    // 비워 두면 접속한 주소를 그대로 쓴다. 내 도메인을 연결했다면 "https://memo.example.com" 처럼 고정하는 것을 권장
+    "BETTER_AUTH_URL": ""
+  },
+
+  // 비밀값 BETTER_AUTH_SECRET 은 여기(=GitHub에 올라가는 파일)에 쓰지 않는다
+  //  - 로컬: .dev.vars 파일 (Git에서 제외됨)
+  //  - 배포: npx wrangler secret put BETTER_AUTH_SECRET
+
+  // 대시보드에서 요청 로그·오류를 볼 수 있게 한다
+  "observability": { "enabled": true }
+}

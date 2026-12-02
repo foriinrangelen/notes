@@ -1,0 +1,20 @@
+# 의존성 업데이트를 자동으로 PR로 올려 준다. PR이 오면 CI가 통과하는지 보고 병합하면 된다.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      # Cloudflare 도구는 한 PR로 묶는다
+      cloudflare:
+        patterns: ["wrangler", "@cloudflare/*"]
+      # Drizzle은 orm과 kit 버전을 함께 올려야 안전하다
+      drizzle:
+        patterns: ["drizzle-orm", "drizzle-kit"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

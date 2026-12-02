@@ -1,0 +1,20 @@
+# 의존성 (npm install로 다시 받음)
+node_modules/
+
+# wrangler 로컬 상태 (로컬 DB, 빌드 임시 파일)
+.wrangler/
+
+# 비밀값 — 절대 올리지 않는다
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+.env
+.env.*
+
+# 편집기·도구 개인 설정
+.claude/
+.vscode/
+.idea/
+*.log
+.DS_Store
+Thumbs.db

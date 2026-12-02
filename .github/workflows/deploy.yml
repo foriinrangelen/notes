@@ -1,0 +1,59 @@
+# main 브랜치에 push(또는 PR 병합)하면 검사 → DB 변경(마이그레이션) 적용 → Cloudflare에 배포한다.
+#
+# 처음 한 번 필요한 준비 (DEPLOY.md 4장)
+#   GitHub 저장소 → Settings → Secrets and variables → Actions 에 등록
+#     - CLOUDFLARE_API_TOKEN   : Workers 편집 + D1 편집 권한이 있는 API 토큰
+#     - CLOUDFLARE_ACCOUNT_ID  : Cloudflare 계정 ID
+#   BETTER_AUTH_SECRET 은 여기서 다루지 않는다.
+#   처음 한 번 `npx wrangler secret put BETTER_AUTH_SECRET`으로 Cloudflare에 넣어 두면 배포 후에도 유지된다.
+#
+# Secrets가 아직 없으면 배포 단계는 건너뛰고 검사만 한다.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: # Actions 탭에서 수동 실행
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false # 배포 도중에 다음 배포가 끼어들지 않게 순서대로
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Bundle check
+        run: npx wrangler deploy --dry-run --outdir .wrangler/dry-run
+
+      - name: Skip if Cloudflare secrets are missing
+        if: env.CLOUDFLARE_API_TOKEN == ''
+        run: echo "::warning::CLOUDFLARE_API_TOKEN이 없어 배포를 건너뜁니다. DEPLOY.md 4장을 참고해 Secrets를 등록하세요."
+
+      - name: Apply database migrations
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        run: npx wrangler d1 migrations apply notes-db --remote
+
+      - name: Deploy
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        run: npx wrangler deploy

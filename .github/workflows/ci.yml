@@ -1,0 +1,45 @@
+# Pull Request를 열거나 main이 아닌 브랜치에 push하면 실행되는 검사.
+# 배포는 하지 않고, 타입 오류·빌드 오류·마이그레이션 누락이 없는지만 확인한다.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches-ignore: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Bundle check (업로드 없이 배포 점검)
+        run: npx wrangler deploy --dry-run --outdir .wrangler/dry-run
+
+      # src/db/schema.ts를 바꿨는데 마이그레이션을 만들지 않았으면 실패시킨다
+      - name: Migrations up to date
+        run: |
+          npx drizzle-kit generate --name ci-check
+          if [ -n "$(git status --porcelain migrations)" ]; then
+            echo "::error::src/db/schema.ts가 바뀌었는데 마이그레이션이 없습니다. 'npm run db:generate -- --name 변경내용'을 실행해 커밋하세요."
+            git status --porcelain migrations
+            exit 1
+          fi
+
+      # 로컬 D1에 마이그레이션을 실제로 적용해 SQL 오류가 없는지 확인
+      - name: Apply migrations to local D1
+        run: npx wrangler d1 migrations apply notes-db --local
