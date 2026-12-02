@@ -41,7 +41,16 @@ const MAX_NOTE_BYTES = 1_900_000;  // 메모 하나의 본문 최대 크기. D1 
 const MAX_BODY_BYTES = 25_000_000; // 한 번에 보낼 수 있는 요청 크기
 const MAX_NOTES = 5000;            // 사용자 한 명의 메모 최대 개수
 const MAX_GROUPS = 200;            // 사용자 한 명의 그룹 최대 개수
-const ID_RE = /^[A-Za-z0-9_-]{1,64}$/; // 메모·그룹 id 형식 (화면이 만드는 id와 같은 규칙)
+const ID_RE = /^[A-Za-z0-9_-]{1,64}$/; // note·그룹 id 형식 (화면이 만드는 id와 같은 규칙)
+
+/* ---------- 쪽 설정 ---------- */
+const MARGINS = ['normal', 'narrow', 'tight'] as const; // A4 여백: 보통 / 좁게 / 아주 좁게
+type Margin = (typeof MARGINS)[number];
+/** 줄 간격: 1.0 ~ 2.0 사이로 맞추고 소수 둘째 자리까지. 숫자가 아니면 기본값 1.7 */
+const clampLineHeight = (v: unknown) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.round(Math.min(2, Math.max(1, n)) * 100) / 100 : 1.7;
+};
 
 /** 문자열의 실제 바이트 크기 (한글은 한 글자에 3바이트) */
 const byteLen = (s: string) => new TextEncoder().encode(s).length;
@@ -52,6 +61,7 @@ const fail = (status: 400 | 413, message: string) => new HTTPException(status, {
 type NoteInput = {
   id: string; title?: string; html?: string; layout?: string; pinned?: boolean;
   groupId?: string | null; createdAt?: number; updatedAt?: number;
+  margin?: string; lineHeight?: number;
 };
 type GroupInput = { id: string; name?: string; collapsed?: boolean };
 
@@ -75,6 +85,7 @@ notes.get('/data', async (c) => {
     notes: rows.map((n) => ({
       id: n.id, title: n.title, html: n.html, layout: n.layout, pinned: n.pinned,
       groupId: n.groupId, createdAt: n.createdAt, updatedAt: n.updatedAt,
+      margin: n.margin, lineHeight: n.lineHeight,
     })),
     groups: groups.map((g) => ({ id: g.id, name: g.name, collapsed: g.collapsed })),
   });
@@ -96,7 +107,7 @@ notes.post('/sync', async (c) => {
   const deletes = (Array.isArray(body.deletes) ? body.deletes : []) as string[];
   const order = Array.isArray(body.order) ? (body.order as string[]) : null;
   const groups = Array.isArray(body.groups) ? (body.groups as GroupInput[]) : null;
-  if (upserts.length > MAX_NOTES || deletes.length > MAX_NOTES || (order && order.length > MAX_NOTES)) throw fail(413, '한 번에 저장할 메모가 너무 많습니다.');
+  if (upserts.length > MAX_NOTES || deletes.length > MAX_NOTES || (order && order.length > MAX_NOTES)) throw fail(413, '한 번에 저장할 notes가 너무 많습니다.');
   if (groups && groups.length > MAX_GROUPS) throw fail(413, '그룹은 200개까지 만들 수 있습니다.');
 
   const db = drizzle(c.env.DB, { schema });
@@ -104,10 +115,10 @@ notes.post('/sync', async (c) => {
 
   // 2) 추가·수정할 메모: 같은 (user_id, id)가 있으면 덮어쓰고, 없으면 새로 넣는다 (upsert)
   for (const n of upserts) {
-    if (!n || !ID_RE.test(String(n.id))) throw fail(400, '메모 형식이 올바르지 않습니다.');
+    if (!n || !ID_RE.test(String(n.id))) throw fail(400, 'note 형식이 올바르지 않습니다.');
     const title = String(n.title ?? '').slice(0, 300);
     const html = String(n.html ?? '');
-    if (byteLen(html) > MAX_NOTE_BYTES) throw fail(413, `"${title || '제목 없음'}" 메모가 너무 큽니다 (최대 약 1.9MB). 이미지를 줄여 주세요.`);
+    if (byteLen(html) > MAX_NOTE_BYTES) throw fail(413, `"${title || '제목 없음'}" note가 너무 큽니다 (최대 약 1.9MB). 이미지를 줄여 주세요.`);
     const now = Date.now();
     // 덮어쓸 때 바뀌는 값들 (createdAt·sort는 덮어쓰지 않음)
     const values = {
@@ -116,6 +127,8 @@ notes.post('/sync', async (c) => {
       layout: n.layout === 'doc' ? 'doc' as const : 'blank' as const,
       pinned: !!n.pinned,
       groupId: n.groupId && ID_RE.test(String(n.groupId)) ? String(n.groupId) : null,
+      margin: MARGINS.includes(n.margin as Margin) ? (n.margin as Margin) : ('normal' as const),
+      lineHeight: clampLineHeight(n.lineHeight),
       updatedAt: Number(n.updatedAt) || now,
     };
     ops.push(db.insert(note)
@@ -146,7 +159,7 @@ notes.post('/sync', async (c) => {
 
   // 6) 개수 제한 확인 (지금 개수 + 추가 - 삭제가 한도를 넘는지 대략 확인)
   const [{ total }] = await db.select({ total: count() }).from(note).where(eq(note.userId, userId));
-  if (total + upserts.length > MAX_NOTES + deletes.length) throw fail(413, '메모는 5000개까지 저장할 수 있습니다.');
+  if (total + upserts.length > MAX_NOTES + deletes.length) throw fail(413, 'notes는 5000개까지 저장할 수 있습니다.');
 
   // 7) 한 번에 실행. 중간에 실패하면 모두 취소된다
   await db.batch(ops as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]]);

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>메모</title>
+<title>Notes</title>
 <style>
   :root {
     --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
@@ -112,7 +112,7 @@
   .search svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
   .search input { height: 32px; padding-left: 30px; background: var(--bg); }
   .note-list { flex: 1; overflow-y: auto; padding: 4px 6px 8px; }
-  /* 메모 목록: 한 줄짜리 리스트. 고정 버튼과 드래그 손잡이는 마우스를 올렸을 때 나타난다 */
+  /* notes 목록: 한 줄짜리 리스트. 고정 버튼과 드래그 손잡이는 마우스를 올렸을 때 나타난다 */
   .note-item {
     display: flex; align-items: center; gap: 4px; width: 100%; min-height: 34px; padding: 4px 4px 4px 2px;
     border-radius: var(--radius); margin-bottom: 2px; cursor: pointer; color: var(--text);
@@ -157,8 +157,9 @@
   .acct > svg { color: var(--muted); }
   .avatar {
     width: 32px; height: 32px; border-radius: 50%; background: var(--accent); color: #fff; flex: 0 0 auto;
-    display: grid; place-items: center; font-weight: 700; font-size: 14px;
+    display: grid; place-items: center; font-weight: 700; font-size: 14px; overflow: hidden;
   }
+  .avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .acct-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.35; }
   .acct-name { font-weight: 600; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .acct-sub { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -221,6 +222,7 @@
   .tb.on { background: var(--accent-soft); border-color: rgba(246, 130, 31, .45); }
   .tb.text { padding: 0 8px; font-size: 12.5px; }
   .tb b, .tb i, .tb u, .tb s { font: 600 15px/1 Georgia, "Times New Roman", serif; }
+  .tb-lbl { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); flex: 0 0 auto; white-space: nowrap; }
   .tb-select { height: 30px; border: 1px solid var(--border); border-radius: 5px; background: var(--surface); padding: 0 6px; font-size: 13px; flex: 0 0 auto; }
   .clr { display: grid; justify-items: center; font: 700 14px/1 var(--font); }
   .clr i { display: block; width: 14px; height: 3px; border-radius: 1px; margin-top: 2px; background: #d0342c; }
@@ -240,19 +242,21 @@
   .empty p { margin: 0 0 14px; }
 
   /* ---------- A4 sheet (항상 종이 색) ---------- */
+  /* 쪽 설정: --m = A4 여백, --lh = 본문 줄 간격. 문서마다 화면·쪽 나눔 계산·출력에 똑같이 들어간다 */
+  :root { --m: 20mm; --lh: 1.7; }
   .sheet, .edit-paper {
     width: 210mm; background: #fff; color: #1d1f23; margin: 0 auto 24px; position: relative;
     box-shadow: 0 1px 3px rgba(0,0,0,.08), 0 8px 24px rgba(16,24,40,.08);
   }
-  .sheet { height: 297mm; padding: 20mm 20mm 0; overflow: hidden; }
-  .sheet-body { height: 251mm; }
+  .sheet { height: 297mm; padding: var(--m) var(--m) 0; overflow: hidden; }
+  .sheet-body { height: calc(297mm - 2 * var(--m) - 6mm); }
   .sheet-foot {
-    position: absolute; left: 20mm; right: 20mm; bottom: 10mm; display: flex; justify-content: space-between; gap: 8mm;
+    position: absolute; left: var(--m); right: var(--m); bottom: calc(var(--m) / 2); display: flex; justify-content: space-between; gap: 8mm;
     font: 8pt var(--font); color: #8a9099; border-top: .5pt solid #e3e5e8; padding-top: 2mm;
   }
   .sheet-foot span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-  .edit-paper { min-height: 297mm; padding: 20mm; caret-color: #1d1f23; }
+  .edit-paper { min-height: 297mm; padding: var(--m); caret-color: #1d1f23; }
   .edit-paper .doc-title { outline: none; }
   .edit-paper .doc-title:empty::before { content: attr(data-placeholder); color: #a9aeb5; }
   .ed-body { outline: none; min-height: 150mm; }
@@ -264,7 +268,7 @@
   .pmark span { position: absolute; right: 0; top: -8px; font: 600 7.5pt var(--font); color: #e5700d; background: #fff; padding: 0 4px; }
 
   /* 본문 서식: 위쪽 여백은 padding, 아래쪽은 margin만 써서 높이 측정이 화면·인쇄에서 같도록 */
-  .paper-flow { font: 10.5pt/1.7 var(--font); color: #1d1f23; word-break: break-word; }
+  .paper-flow { font: 10.5pt var(--font); line-height: var(--lh); color: #1d1f23; word-break: break-word; }
   /* :where()로 우선순위를 0으로 낮춰서 편집 화면과 출력 화면에 같은 여백 규칙이 적용되게 한다 */
   :where(.paper-flow > *, .paper-flow > .ed-body > *) { margin: 0 0 3.2mm; }
   .paper-flow > .ed-body { margin: 0; }
@@ -310,8 +314,8 @@
 
   /* 측정용 숨김 요소 */
   #metrics { position: absolute; left: -10000px; top: 0; visibility: hidden; pointer-events: none; }
-  #measure { width: 170mm; }
-  #measureH { height: 251mm; width: 1px; }
+  #measure { width: calc(210mm - 2 * var(--m)); }
+  #measureH { height: calc(297mm - 2 * var(--m) - 6mm); width: 1px; }
   #measureW { width: 210mm; height: 1px; }
   #printRoot { display: none; }
 
@@ -432,16 +436,16 @@
     <div class="side-top">
       <div class="search">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input id="search" class="field" type="search" placeholder="검색" autocomplete="off" aria-label="메모 검색">
+        <input id="search" class="field" type="search" placeholder="검색" autocomplete="off" aria-label="notes 검색">
       </div>
       <button class="icon-btn" id="newGroupBtn" aria-label="새 그룹" title="새 그룹">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v5M9.5 13.5h5"/></svg>
       </button>
-      <button class="icon-btn primary" id="newBtn" aria-label="새 메모" title="새 메모">
+      <button class="icon-btn primary" id="newBtn" aria-label="새 note" title="새 note">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
       </button>
     </div>
-    <nav class="note-list" id="noteList" aria-label="메모 목록"></nav>
+    <nav class="note-list" id="noteList" aria-label="notes 목록"></nav>
     <div class="side-foot">
       <button class="acct" id="acctBtn" aria-haspopup="menu" aria-expanded="false">
         <span class="avatar" id="acctAvatar"></span>
@@ -449,6 +453,7 @@
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 15 5-5 5 5"/></svg>
       </button>
       <input type="file" id="importFile" accept="application/json,.json" hidden>
+      <input type="file" id="avatarFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
     </div>
     <div class="side-resizer" id="sideResizer" role="separator" aria-orientation="vertical" aria-label="목록 너비 조절" title="끌어서 너비 조절 · 두 번 눌러 원래대로"></div>
   </aside>
@@ -859,13 +864,15 @@
       layout: x.layout === 'blank' ? 'blank' : 'doc', // blank: 제목·날짜 머리 없이 빈 A4
       pinned: !!x.pinned,
       groupId: x.groupId ? String(x.groupId) : null,
+      margin: ['normal', 'narrow', 'tight'].includes(x.margin) ? x.margin : 'normal', // A4 여백
+      lineHeight: Math.min(2, Math.max(1, Number(x.lineHeight) || 1.7)),               // 줄 간격
       createdAt: Number(x.createdAt) || now,
       updatedAt: Number(x.updatedAt) || Number(x.createdAt) || now,
     };
     return n.title || n.html ? n : null;
   }
   const sanitizeGroup = (g) => (g && g.id ? { id: String(g.id), name: String(g.name || '그룹').slice(0, 30), collapsed: !!g.collapsed } : null);
-  // 서버 계정이 생기기 전, 이 브라우저에만 저장해 두었던 메모·그룹 (계정으로 옮길 때 한 번 읽는다)
+  // 서버 계정이 생기기 전, 이 브라우저에만 저장해 두었던 note·그룹 (계정으로 옮길 때 한 번 읽는다)
   function readLocalData() {
     try {
       const raw = JSON.parse(localStorage.getItem(KEY) || 'null');
@@ -878,7 +885,7 @@
   function clearLocalData() {
     try { [KEY, GROUPS_KEY, ORDER_KEY, 'knotes.auth', 'knotes.session', 'knotes.profile'].forEach((k) => localStorage.removeItem(k)); } catch (e) {}
   }
-  // 없는 그룹을 가리키는 메모는 그룹 없음으로
+  // 없는 그룹을 가리키는 note는 그룹 없음으로
   function fixGroupRefs() {
     const ids = new Set(groups.map((g) => g.id));
     notes.forEach((n) => { if (n.groupId && !ids.has(n.groupId)) n.groupId = null; });
@@ -921,11 +928,11 @@
     TOO_MANY: '시도가 너무 많습니다. 잠시 뒤 다시 시도하세요.',
   };
   // Better Auth 사용자 → 화면에서 쓰는 형태
-  const toUser = (u) => ({ id: u.id, username: u.displayUsername || u.username || '', displayName: u.name || u.displayUsername || u.username || '' });
+  const toUser = (u) => ({ id: u.id, username: u.displayUsername || u.username || '', displayName: u.name || u.displayUsername || u.username || '', image: u.image || null });
 
   /* 저장 = 서버로 동기화. 마지막으로 서버에 보낸 상태와 비교해서 바뀐 것만 보낸다 */
   const sync = { notes: new Map(), order: '[]', groups: '[]', timer: null, busy: false, again: false, error: null, retry: null };
-  const noteKey = (n) => JSON.stringify([n.title, n.html, n.layout, n.pinned, n.groupId, n.createdAt, n.updatedAt]);
+  const noteKey = (n) => JSON.stringify([n.title, n.html, n.layout, n.pinned, n.groupId, n.createdAt, n.updatedAt, n.margin, n.lineHeight]);
   const syncable = () => notes.filter((n) => !(state.isNew && n.id === state.selectedId)); // 아직 한 번도 저장 안 한 새 문서는 빼고
   function markSynced() { // 지금 화면 상태를 "서버와 같음"으로 기록
     sync.notes = new Map(syncable().map((n) => [n.id, noteKey(n)]));
@@ -950,7 +957,7 @@
     const order = JSON.stringify(list.map((n) => n.id));
     const groupsJson = JSON.stringify(groups);
     const payload = {
-      upserts: upserts.map(({ id, title, html, layout, pinned, groupId, createdAt, updatedAt }) => ({ id, title, html, layout, pinned, groupId, createdAt, updatedAt })),
+      upserts: upserts.map(({ id, title, html, layout, pinned, groupId, createdAt, updatedAt, margin, lineHeight }) => ({ id, title, html, layout, pinned, groupId, createdAt, updatedAt, margin, lineHeight })),
       deletes,
       order: order !== sync.order ? JSON.parse(order) : null,
       groups: groupsJson !== sync.groups ? groups : null,
@@ -977,12 +984,25 @@
 
   /* ---------- 계정 ---------- */
   let currentUser = null; // { id, username, displayName }
+  // 프로필 사진이 있으면 사진, 없으면 이름 첫 글자
+  function fillAvatar(el) {
+    const name = currentUser.displayName || currentUser.username;
+    el.textContent = '';
+    if (currentUser.image) {
+      const img = document.createElement('img');
+      img.src = currentUser.image;
+      img.alt = '';
+      el.appendChild(img);
+    } else {
+      el.textContent = name.trim().charAt(0).toUpperCase() || '?';
+    }
+  }
   function updateAccount() {
     if (!currentUser) return;
     const name = currentUser.displayName || currentUser.username;
-    $('#acctAvatar').textContent = name.trim().charAt(0).toUpperCase() || '?';
+    fillAvatar($('#acctAvatar'));
     $('#acctName').textContent = name;
-    $('#acctSub').textContent = `@${currentUser.username} · 메모 ${syncable().length}개`;
+    $('#acctSub').textContent = `@${currentUser.username} · notes ${syncable().length}개`;
   }
   const menuIcons = () => ({
     user: svg('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'),
@@ -992,6 +1012,8 @@
     moon: svg('<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'),
     help: svg('<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6"/><path d="M12 17h.01"/>'),
     logout: svg('<path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4M6 12h10"/>'),
+    photo: svg('<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3.5"/><path d="M8 5l1.5-2h5L16 5"/>'),
+    photoOff: svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 4 16 16"/>'),
   });
   function openAcctMenu() {
     const m = $('#acctMenu'), btn = $('#acctBtn'), MI = menuIcons();
@@ -999,11 +1021,13 @@
     const dark = (document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
     m.innerHTML = `
       <div class="menu-head">
-        <span class="avatar">${esc($('#acctAvatar').textContent)}</span>
+        <span class="avatar" id="menuAvatar"></span>
         <span class="acct-text"><span class="acct-name">${esc(currentUser.displayName || currentUser.username)}</span>
-          <span class="acct-sub">@${esc(currentUser.username)} · 메모는 계정에 저장됩니다</span></span>
+          <span class="acct-sub">@${esc(currentUser.username)} · notes는 계정에 저장됩니다</span></span>
       </div>
       <button class="menu-item" data-acct="rename" role="menuitem">${MI.user}이름 변경</button>
+      <button class="menu-item" data-acct="avatar" role="menuitem">${MI.photo}프로필 이미지 ${currentUser.image ? '변경' : '올리기'}</button>
+      ${currentUser.image ? `<button class="menu-item" data-acct="avatarRemove" role="menuitem">${MI.photoOff}프로필 이미지 삭제</button>` : ''}
       <button class="menu-item" data-acct="password" role="menuitem">${MI.key}비밀번호 변경</button>
       <div class="menu-sep"></div>
       <button class="menu-item" data-acct="export" role="menuitem">${MI.down}백업 파일 받기<small>내보내기</small></button>
@@ -1013,7 +1037,8 @@
       <button class="menu-item" data-acct="help" role="menuitem">${MI.help}사용법</button>
       <div class="menu-sep"></div>
       <button class="menu-item" data-acct="logout" role="menuitem">${MI.logout}로그아웃</button>
-      <div class="menu-note">같은 아이디로 로그인하면 어느 기기에서든 같은 메모가 보입니다.</div>`;
+      <div class="menu-note">같은 아이디로 로그인하면 어느 기기에서든 같은 notes가 보입니다.</div>`;
+    fillAvatar($("#menuAvatar"));
     m.hidden = false;
     btn.setAttribute('aria-expanded', 'true');
     const r = btn.getBoundingClientRect();
@@ -1031,6 +1056,16 @@
         currentUser = { ...currentUser, displayName: name.trim().slice(0, 20) };
         updateAccount();
         toast('이름을 바꿨습니다.');
+      } catch (e) { toast(e.message); }
+    }
+    if (act === 'avatar') $('#avatarFile').click();
+    if (act === 'avatarRemove') {
+      if (!(await ask({ message: '프로필 이미지를 삭제할까요?', ok: '삭제', danger: true }))) return;
+      try {
+        await api('POST', '/api/auth/update-user', { image: null });
+        currentUser = { ...currentUser, image: null };
+        updateAccount();
+        toast('프로필 이미지를 삭제했습니다.');
       } catch (e) { toast(e.message); }
     }
     if (act === 'password') {
@@ -1108,10 +1143,21 @@
     return el.getBoundingClientRect().height + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
   }
 
-  // 블록을 실제로 배치해 높이를 재고 A4 한 장(본문 251mm)에 맞게 나눈다.
+  /* ---------- 쪽 설정 (문서마다: 여백, 줄 간격) ---------- */
+  const MARGINS = { normal: 20, narrow: 12.7, tight: 8 }; // A4 여백(mm): 보통 / 좁게 / 아주 좁게
+  const LINE_HEIGHTS = [1, 1.15, 1.3, 1.5, 1.7, 2];          // 줄 간격 선택지 (1.7이 기본)
+  const DEFAULT_LH = 1.7;
+  const marginMm = (p) => MARGINS[p && p.margin] || MARGINS.normal;
+  const lineHeightOf = (p) => (p && Number(p.lineHeight)) || DEFAULT_LH;
+  // CSS 변수로 넘긴다: --m(여백), --lh(줄 간격). 화면 A4, 편집 용지, 높이 측정, 출력이 같은 값을 쓴다
+  const pageVars = (p) => `--m:${marginMm(p)}mm;--lh:${lineHeightOf(p)}`;
+
+  // 블록을 실제로 배치해 높이를 재고 A4 한 장 본문 높이에 맞게 나눈다. (여백이 좁을수록 한 장에 더 많이 들어감)
   // 목록·표·코드 블록은 장을 넘어 이어지고, 소제목은 다음 내용과 같은 장에 붙인다.
-  function paginate(html, firstTitle = false) {
+  function paginate(html, firstTitle = false, page = {}) {
     const measure = $('#measure');
+    $('#metrics').setAttribute('style', pageVars(page)); // 이 문서의 여백·줄 간격으로 잰다
+    PAGE_H = $('#measureH').getBoundingClientRect().height;
     measure.classList.toggle('first-title', firstTitle); // 빈 문서는 첫 줄이 제목 크기라 높이도 그대로 잰다
     measure.innerHTML = html;
     const base = measure.getBoundingClientRect().top;
@@ -1198,11 +1244,12 @@
     Promise.all(srcs.map((s) => new Promise((r) => { const im = new Image(); im.onload = im.onerror = r; im.src = s; }))).then(cb);
   }
 
-  function renderSheets(container, pages, title, firstTitle = false) {
+  function renderSheets(container, pages, title, firstTitle = false, page = {}) {
     container.innerHTML = '';
     pages.forEach(({ nodes }, i) => {
       const sheet = document.createElement('div');
       sheet.className = 'sheet';
+      sheet.setAttribute('style', pageVars(page)); // 여백·줄 간격
       const body = document.createElement('div');
       body.className = 'sheet-body paper-flow' + (firstTitle && i === 0 ? ' first-title' : '');
       nodes.forEach((n) => body.appendChild(n));
@@ -1226,7 +1273,7 @@
   }
 
   /* ---------- Render ---------- */
-  // 목록 순서 = notes 배열 순서(사용자가 드래그로 정함). 고정된 메모가 위에 온다
+  // 목록 순서 = notes 배열 순서(사용자가 드래그로 정함). 고정된 note가 위에 온다
   function visible() {
     let list = notes;
     if (state.q) {
@@ -1238,7 +1285,7 @@
 
   function render() { renderSidebar(); renderMain(); }
 
-  // 목록 구성: [고정됨] → 그룹들(접기/펼치기) → [메모](그룹 없음). 각 구역 안의 순서는 notes 배열 순서
+  // 목록 구성: [고정됨] → 그룹들(접기/펼치기) → [note](그룹 없음). 각 구역 안의 순서는 notes 배열 순서
   function renderSidebar() {
     updateAccount();
     const list = visible();
@@ -1266,11 +1313,11 @@
             <span class="g-name">${esc(g.name)}</span><span class="g-count">${items.length}</span>
             <button class="g-more" data-gmenu="${esc(g.id)}" title="그룹 메뉴" aria-label="그룹 메뉴">${ICON.more}</button>
           </div>
-          ${open ? `<div class="sec-items group-items" data-target="g:${esc(g.id)}">${items.map(row).join('') || '<div class="g-empty">메모를 끌어다 놓으세요</div>'}</div>` : ''}
+          ${open ? `<div class="sec-items group-items" data-target="g:${esc(g.id)}">${items.map(row).join('') || '<div class="g-empty">note를 끌어다 놓으세요</div>'}</div>` : ''}
         </div>`;
     }
-    html += `<div class="sec">${pinned.length || groups.length ? '<div class="list-label">메모</div>' : ''}<div class="sec-items" data-target="none">${ungrouped.map(row).join('')}</div></div>`;
-    if (!list.length && (q || !groups.length)) html = `<div class="list-empty">${q ? '검색 결과가 없습니다.' : '메모가 없습니다.<br>+ 버튼으로 새 문서를 만드세요.'}</div>`;
+    html += `<div class="sec">${pinned.length || groups.length ? '<div class="list-label">Notes</div>' : ''}<div class="sec-items" data-target="none">${ungrouped.map(row).join('')}</div></div>`;
+    if (!list.length && (q || !groups.length)) html = `<div class="list-empty">${q ? '검색 결과가 없습니다.' : 'note가 없습니다.<br>+ 버튼으로 새 note를 만드세요.'}</div>`;
     $('#noteList').innerHTML = html;
   }
 
@@ -1295,7 +1342,7 @@
     const g = groups.find((x) => x.id === id);
     if (!g) return;
     const count = notes.filter((n) => n.groupId === id).length;
-    const ok = await ask({ message: `"${g.name}" 그룹을 삭제할까요?${count ? `\n안의 메모 ${count}개는 지워지지 않고 그룹 없는 메모로 옮겨집니다.` : ''}`, ok: '그룹 삭제', danger: true });
+    const ok = await ask({ message: `"${g.name}" 그룹을 삭제할까요?${count ? `\n안의 notes ${count}개는 지워지지 않고 그룹 없는 notes로 옮겨집니다.` : ''}`, ok: '그룹 삭제', danger: true });
     if (!ok) return;
     notes.forEach((n) => { if (n.groupId === id) n.groupId = null; });
     groups = groups.filter((x) => x.id !== id);
@@ -1318,7 +1365,7 @@
     const g = n && n.groupId && groups.find((x) => x.id === n.groupId);
     if (g && g.collapsed) { g.collapsed = false; persist(); }
   }
-  // 메모를 그룹으로 옮긴다 (null = 그룹 없음). 그 그룹의 맨 아래로 간다
+  // note를 그룹으로 옮긴다 (null = 그룹 없음). 그 그룹의 맨 아래로 간다
   function moveNoteToGroup(id, gid) {
     const n = notes.find((x) => x.id === id);
     if (!n) return;
@@ -1364,7 +1411,7 @@
     const i = groups.findIndex((g) => g.id === id);
     if (i < 0) return;
     openCtx([
-      { text: '이 그룹에 새 메모', icon: ICON.plus, act: () => newNote(id) },
+      { text: '이 그룹에 새 note', icon: ICON.plus, act: () => newNote(id) },
       { text: '이름 변경', icon: ICON.edit, act: () => renameGroup(id) },
       ...(i > 0 ? [{ text: '위로 이동', icon: ICON.up, act: () => moveGroup(id, -1) }] : []),
       ...(i < groups.length - 1 ? [{ text: '아래로 이동', icon: ICON.down, act: () => moveGroup(id, 1) }] : []),
@@ -1500,10 +1547,27 @@
     clear: svg('<path d="M4 7V5h12v2M10 5 7 19M5 19h6"/><path d="m15 14 5 5m0-5-5 5"/>'),
   };
 
+  // 쪽 설정: 여백(편집 공간 넓히기)과 줄 간격. 서식·마크다운 편집 막대에 똑같이 들어간다
+  const PAGE_CONTROLS = `
+      <label class="tb-lbl" title="A4 여백. 좁힐수록 한 장에 쓰는 공간이 넓어집니다">여백
+        <select class="tb-select" id="marginSel" aria-label="A4 여백">
+          <option value="normal">보통 (20mm)</option>
+          <option value="narrow">좁게 (12.7mm)</option>
+          <option value="tight">아주 좁게 (8mm)</option>
+        </select>
+      </label>
+      <label class="tb-lbl" title="본문 줄 간격 (문서 전체)">줄 간격
+        <select class="tb-select" id="lhSel" aria-label="줄 간격">
+          ${LINE_HEIGHTS.map((v) => `<option value="${v}">${v.toFixed(v % 1 ? (String(v).split('.')[1].length) : 1)}${v === DEFAULT_LH ? ' (기본)' : ''}</option>`).join('')}
+        </select>
+      </label>`;
+
   const FMTBAR = `
     <div class="fmtbar" id="fmtbar" role="toolbar" aria-label="서식">
       <button class="tb" data-fmt="undo" title="실행 취소 (Ctrl+Z)">${ICON.undo}</button>
       <button class="tb" data-fmt="redo" title="다시 실행 (Ctrl+Y)">${ICON.redo}</button>
+      <span class="sep"></span>
+      ${PAGE_CONTROLS}
       <span class="sep"></span>
       <select class="tb-select" id="blockSel" title="문단 스타일" aria-label="문단 스타일">
         <option value="p">본문</option><option value="h2">제목 1</option><option value="h3">제목 2</option>
@@ -1559,6 +1623,7 @@
         <button data-tab="write">작성</button><button data-tab="preview">A4 보기</button>
       </div>
       <button class="btn small" data-act="mdpb" title="커서 위치에서 다음 장으로 넘기기">쪽 나눔</button>
+      ${PAGE_CONTROLS}
       <span><code># 제목</code> <code>**굵게**</code> <code>*기울임*</code> <code>~~취소선~~</code> <code>- 목록</code> <code>1. 번호</code>
         <code>- [ ] 할 일</code> <code>| 표 | 칸 |</code> <code>\`\`\` 코드</code> <code>[링크](https://)</code> <code>&gt; 인용</code></span>
     </div>`;
@@ -1579,11 +1644,11 @@
       </div>`;
   }
 
-  // 아무 메모도 선택하지 않았을 때의 빈 화면
+  // 아무 note도 선택하지 않았을 때의 빈 화면
   function renderEmpty() {
     $('#main').innerHTML = `
       <div class="toolbar">${backBtn}</div>
-      <div class="empty blank-state"><p>메모를 고르거나 <strong>+</strong>로 새 문서를 만드세요.</p></div>`;
+      <div class="empty blank-state"><p>note를 고르거나 <strong>+</strong>로 새 note를 만드세요.</p></div>`;
   }
 
   function renderHelp() {
@@ -1592,7 +1657,7 @@
       <div class="toolbar">${backBtn}<span class="tb-title">사용법</span></div>
       <div class="help"><article class="help-inner">
         <h1>사용법</h1>
-        <p class="muted" style="color:var(--muted)">문서를 A4 용지 단위로 정리하고, 화면에 보이는 그대로 출력하는 메모장입니다.</p>
+        <p class="muted" style="color:var(--muted)">문서를 A4 용지 단위로 정리하고, 화면에 보이는 그대로 출력하는 notes 앱입니다.</p>
         <div class="toc">
           ${[['start', '시작하기'], ['screen', '화면 구성'], ['edit', '편집 방식'], ['rich', '서식 도구'], ['md', '마크다운'], ['a4', 'A4와 출력'], ['keys', '단축키'], ['save', '저장과 백업']]
             .map(([id, t]) => `<button data-goto="h-${id}">${t}</button>`).join('')}
@@ -1603,7 +1668,7 @@
           <li>왼쪽 위 <strong>+</strong> 버튼을 누르면 빈 A4 문서가 바로 열립니다.</li>
           <li>내용을 쓰다가 <kbd>Ctrl</kbd>+<kbd>S</kbd>로 수시로 저장합니다. 저장해도 편집 화면은 그대로입니다.</li>
           <li>다 쓰면 <strong>저장</strong> 버튼을 눌러 보기 화면으로 돌아갑니다.</li>
-          <li>목록에서 메모를 고른 뒤 <kbd>Enter</kbd>를 누르면 바로 편집할 수 있습니다.</li>
+          <li>목록에서 note를 고른 뒤 <kbd>Enter</kbd>를 누르면 바로 편집할 수 있습니다.</li>
           <li>오른쪽 위 <strong>출력</strong> 버튼으로 인쇄하거나 PDF로 저장합니다.</li>
         </ol>
         <div class="callout">한 번도 저장하지 않고 취소하면 문서는 만들어지지 않습니다. 첫 줄이 목록의 이름이 됩니다.</div>
@@ -1611,11 +1676,11 @@
         ${sec('screen', '화면 구성')}
         <table><tbody>
           <tr><th>왼쪽 위</th><td>검색, 새 그룹(폴더 버튼), 새 문서(+)</td></tr>
-          <tr><th>왼쪽 목록</th><td>저장한 메모. 핀 버튼으로 맨 위에 <strong>고정</strong>하고, 줄을 끌어다 놓아 <strong>순서를 바꿉니다</strong>(터치 화면은 왼쪽 점 손잡이를 끕니다).</td></tr>
-          <tr><th>그룹</th><td>폴더 버튼으로 그룹을 만들고, 메모를 그룹 안으로 끌어다 놓습니다. 접힌 그룹 이름 위에 놓아도 들어갑니다. 그룹 이름을 누르면 접고 펼치며, <strong>···</strong> 버튼(또는 오른쪽 클릭)으로 새 메모 · 이름 변경 · 순서 이동 · 그룹 삭제를 합니다. 그룹을 지워도 안의 메모는 남습니다.</td></tr>
-          <tr><th>오른쪽 클릭</th><td>메모를 오른쪽 클릭하면 고정, 그룹으로 이동, 삭제 메뉴가 열립니다.</td></tr>
+          <tr><th>왼쪽 목록</th><td>저장한 notes. 핀 버튼으로 맨 위에 <strong>고정</strong>하고, 줄을 끌어다 놓아 <strong>순서를 바꿉니다</strong>(터치 화면은 왼쪽 점 손잡이를 끕니다).</td></tr>
+          <tr><th>그룹</th><td>폴더 버튼으로 그룹을 만들고, note를 그룹 안으로 끌어다 놓습니다. 접힌 그룹 이름 위에 놓아도 들어갑니다. 그룹 이름을 누르면 접고 펼치며, <strong>···</strong> 버튼(또는 오른쪽 클릭)으로 새 note · 이름 변경 · 순서 이동 · 그룹 삭제를 합니다. 그룹을 지워도 안의 notes는 남습니다.</td></tr>
+          <tr><th>오른쪽 클릭</th><td>note를 오른쪽 클릭하면 고정, 그룹으로 이동, 삭제 메뉴가 열립니다.</td></tr>
           <tr><th>너비 조절</th><td>왼쪽 목록의 오른쪽 경계를 끌어서 넓히거나 좁힙니다. 두 번 누르면 원래 너비로 돌아갑니다.</td></tr>
-          <tr><th>왼쪽 아래</th><td>계정 칸. 누르면 이름 변경, 백업 파일 받기/복원, 테마 전환, 사용법 메뉴가 열립니다.</td></tr>
+          <tr><th>왼쪽 아래</th><td>계정 칸. 누르면 이름 변경, 프로필 이미지 올리기·삭제, 비밀번호 변경, 백업 파일 받기/복원, 테마 전환, 사용법, 로그아웃 메뉴가 열립니다.</td></tr>
           <tr><th>위쪽 도구 막대</th><td>쪽수, 저장 상태, 편집 · 삭제 · 출력 버튼</td></tr>
         </tbody></table>
 
@@ -1634,6 +1699,7 @@
           <tr><th>목록</th><td>글머리 기호, 번호, 체크리스트. 체크리스트는 네모 칸을 누르면 체크됩니다.</td></tr>
           <tr><th>삽입</th><td>링크, 이미지(붙여넣기 · 끌어놓기도 가능), 표, 구분선, 쪽 나눔</td></tr>
           <tr><th>표 편집</th><td>커서를 표 안에 두면 행/열 추가 · 삭제, 표 삭제 버튼이 나타납니다.</td></tr>
+          <tr><th>쪽 설정</th><td><strong>여백</strong>(보통 20mm · 좁게 12.7mm · 아주 좁게 8mm) — 좁힐수록 A4 한 장에 쓰는 공간이 넓어집니다. <strong>줄 간격</strong>(1.0 ~ 2.0, 기본 1.7) — 문서 전체에 적용됩니다. 둘 다 출력에도 그대로 반영되고, 마크다운 편집 막대에도 있습니다.</td></tr>
         </tbody></table>
         <p>다른 웹페이지나 문서에서 복사한 내용은 굵게 · 색 · 표 · 목록만 남기고 정리해서 붙여넣습니다.</p>
 
@@ -1674,8 +1740,8 @@
         </tbody></table>
 
         ${sec('save', '저장과 백업')}
-        <p>메모는 <strong>내 계정</strong>에 저장됩니다. 같은 아이디로 로그인하면 어느 기기, 어느 브라우저에서든 같은 메모가 보입니다.</p>
-        <p><strong>자동 로그인</strong>을 켜면 30일 동안(쓰는 동안 계속 연장) 다시 묻지 않고, 끄면 브라우저를 닫을 때 로그아웃됩니다. 로그아웃과 비밀번호 변경은 계정 메뉴에 있습니다. 비밀번호를 바꾸면 다른 기기의 로그인은 모두 끊깁니다.</p>
+        <p>notes는 <strong>내 계정</strong>에 저장됩니다. 같은 아이디로 로그인하면 어느 기기, 어느 브라우저에서든 같은 notes가 보입니다.</p>
+        <p><strong>자동 로그인</strong>을 켜면 30일 동안(쓰는 동안 계속 연장) 다시 묻지 않고, 끄면 브라우저를 닫을 때 로그아웃됩니다. 로그아웃, 비밀번호 변경, 프로필 이미지(사진을 고르면 가운데를 정사각형으로 잘라 256×256으로 줄여 저장)는 계정 메뉴에 있습니다. 비밀번호를 바꾸면 다른 기기의 로그인은 모두 끊깁니다.</p>
         <table><tbody>
           <tr><th>저장 상태 (위쪽 도구 막대)</th><th>뜻</th></tr>
           <tr><td><span class="status"><span class="st-txt">저장됨</span></span></td><td>이 브라우저에 저장되어 있습니다.</td></tr>
@@ -1683,7 +1749,7 @@
           <tr><td><span class="status warn"><span class="st-txt">저장 중…</span></span></td><td>서버에 저장하고 있습니다.</td></tr>
           <tr><td><span class="status err"><span class="st-txt">저장 실패</span></span></td><td>서버에 저장하지 못했습니다. 연결이 돌아오면 자동으로 다시 저장합니다.</td></tr>
         </tbody></table>
-        <p>왼쪽 아래 <strong>계정 칸 → 백업 파일 받기</strong>로 전체 메모를 JSON 파일로 받고, <strong>백업에서 복원</strong>으로 되돌립니다. 메모 하나는 이미지를 포함해 약 1.9MB까지 저장할 수 있습니다.</p>
+        <p>왼쪽 아래 <strong>계정 칸 → 백업 파일 받기</strong>로 전체 notes를 JSON 파일로 받고, <strong>백업에서 복원</strong>으로 되돌립니다. note 하나는 이미지를 포함해 약 1.9MB까지 저장할 수 있습니다.</p>
       </article></div>`;
   }
 
@@ -1707,6 +1773,7 @@
         </div>`;
       if (!blank) $('#edTitle').value = state.edit.title;
       $('#mdText').value = state.md.text;
+      syncPageControls();
       showTab(state.tab);
       return;
     }
@@ -1717,7 +1784,7 @@
         <div class="workspace">
           <div class="desk">
             <div class="sheets edit-wrap">
-              <div class="edit-paper">
+              <div class="edit-paper" id="editPaper" style="${pageVars(state.edit)}">
                 <div class="paper-flow${blank ? ' first-title' : ''}">
                   ${blank ? '' : `<h1 class="doc-title" id="edTitle" data-placeholder="제목"></h1>
                   <div class="doc-meta">${fmtDate(Date.now())}</div>`}
@@ -1737,6 +1804,7 @@
       $('#edBody').innerHTML = state.edit.html || '<p><br></p>';
       try { document.execCommand('defaultParagraphSeparator', false, 'p'); document.execCommand('styleWithCSS', false, true); } catch (e) {}
       setupEditorDom();
+      syncPageControls();
       savedRange = null;
       fit();
       updatePreview();
@@ -1753,8 +1821,8 @@
       </div>
       <div class="workspace"><div class="desk"><div class="sheets" id="sheets"></div></div></div>`;
     const html = docHtml(n);
-    const r = paginate(html, blank);
-    renderSheets($('#sheets'), r.pages, footLabel(n), blank);
+    const r = paginate(html, blank, n);
+    renderSheets($('#sheets'), r.pages, footLabel(n), blank, n);
     $('#pageInfo').textContent = `A4 · ${r.pages.length}쪽`;
     updateStatus();
     fit();
@@ -1774,14 +1842,28 @@
     } else {
       html = sanitizeHtml($('#edBody').innerHTML);
     }
-    return { title, html, layout, updatedAt: Date.now() };
+    const e = state.edit || {};
+    return { title, html, layout, margin: e.margin || 'normal', lineHeight: lineHeightOf(e), updatedAt: Date.now() };
   }
   const editorOpen = () => !!($('#edBody') || $('#mdText'));
+  // 편집 막대의 여백·줄 간격 선택을 지금 문서 값으로 맞춘다
+  function syncPageControls() {
+    if ($('#marginSel')) $('#marginSel').value = (state.edit && state.edit.margin) || 'normal';
+    if ($('#lhSel')) $('#lhSel').value = String(lineHeightOf(state.edit));
+  }
+  // 여백·줄 간격을 바꾸면 편집 용지에 바로 반영하고 쪽 나눔을 다시 계산한다 (저장은 Ctrl+S / 저장 버튼)
+  function changePageSetting(patch) {
+    state.edit = { ...state.edit, ...patch };
+    const paper = $('#editPaper');
+    if (paper) paper.setAttribute('style', pageVars(state.edit));
+    updatePreview();
+    if (state.mode === 'rich' && $('#edBody')) $('#edBody').focus({ preventScroll: true });
+  }
   function enterMd(html) { state.md = { text: htmlToMd(html), html }; }
   function switchMode(mode) {
     if (mode === state.mode || !state.editing) return;
     const d = draft();
-    state.edit = { title: d.title, html: d.html };
+    state.edit = { ...state.edit, title: d.title, html: d.html };
     if (mode === 'md') enterMd(d.html); else state.md = null;
     state.mode = mode;
     state.tab = 'write';
@@ -1832,18 +1914,18 @@
     if (!state.editing || !editorOpen()) return;
     const d = draft();
     const html = docHtml(d), blank = d.layout === 'blank';
-    const r = paginate(html, blank);
+    const r = paginate(html, blank, d);
     $('#pageInfo').textContent = `A4 · ${r.pages.length}쪽`;
     updateStatus();
     if (state.mode === 'md') { // 마크다운 편집: 오른쪽에 실제 A4 장을 그대로 보여준다
-      renderSheets($('#sheets'), r.pages, footLabel(d), blank);
+      renderSheets($('#sheets'), r.pages, footLabel(d), blank, d);
       fit();
       if (r.pending && !retry) waitImages(html, () => { if (state.editing && state.mode === 'md') updatePreview(true); });
       return;
     }
     const MM = SHEET_W / 210;
     $('#markers').innerHTML = r.pages.slice(1).map((p, i) =>
-      `<div class="pmark" style="top:${(20 * MM + p.y - 1.6 * MM).toFixed(1)}px"><span>${i + 2}쪽</span></div>`).join('');
+      `<div class="pmark" style="top:${(marginMm(d) * MM + p.y - 1.6 * MM).toFixed(1)}px"><span>${i + 2}쪽</span></div>`).join('');
     if (r.pending && !retry) waitImages(html, () => { if (state.editing) updatePreview(true); });
   }
   function schedulePreview() {
@@ -2049,7 +2131,7 @@
     const n = current();
     if (!n || !editorOpen()) return false;
     const d = draft();
-    return d.title !== n.title || canon(d.html) !== n.html;
+    return d.title !== n.title || canon(d.html) !== n.html || d.margin !== n.margin || d.lineHeight !== n.lineHeight;
   }
   // 편집 중이면 버릴지 확인한다. 계속 진행해도 되면 true.
   async function leaveEdit() {
@@ -2064,7 +2146,7 @@
     $('#pop').hidden = true;
   }
   function beginEdit(n) {
-    Object.assign(state, { editing: true, edit: { title: n.title, html: n.html }, tab: 'write' });
+    Object.assign(state, { editing: true, edit: { title: n.title, html: n.html, margin: n.margin, lineHeight: n.lineHeight }, tab: 'write' });
     if (state.mode === 'md') enterMd(n.html); else state.md = null;
   }
 
@@ -2073,7 +2155,7 @@
     if (!(await leaveEdit())) return;
     state.view = 'note';
     state.selectedId = id;
-    expandGroupOf(current()); // 접힌 그룹 안의 메모면 펼쳐서 보이게
+    expandGroupOf(current()); // 접힌 그룹 안의 note면 펼쳐서 보이게
     document.body.classList.add('show-detail');
     render();
   }
@@ -2093,7 +2175,7 @@
   async function newNote(groupId = null) {
     if (!(await leaveEdit())) return;
     const now = Date.now();
-    const n = { id: uid(), title: '', html: '', layout: 'blank', pinned: false, groupId, createdAt: now, updatedAt: now }; // 새 문서는 빈 A4
+    const n = { id: uid(), title: '', html: '', layout: 'blank', pinned: false, groupId, margin: 'normal', lineHeight: DEFAULT_LH, createdAt: now, updatedAt: now }; // 새 문서는 빈 A4
     notes.unshift(n); // 해당 구역의 맨 위
     expandGroupOf(n);
     state.view = 'note';
@@ -2121,10 +2203,10 @@
       if (!stay) { if ($('#edTitle')) $('#edTitle').focus(); else focusEditor(); }
       return;
     }
-    Object.assign(n, { title: d.title, html: canon(d.html), updatedAt: Date.now() });
+    Object.assign(n, { title: d.title, html: canon(d.html), margin: d.margin, lineHeight: d.lineHeight, updatedAt: Date.now() });
     if (stay) {
       state.isNew = false; // 한 번 저장했으니 취소해도 문서는 남는다
-      state.edit = { title: d.title, html: d.html };
+      state.edit = { ...state.edit, title: d.title, html: d.html };
       if (state.mode === 'md') state.md = { text: $('#mdText').value, html: d.html }; // 지금 내용이 새 기준
       persist();
       renderSidebar();
@@ -2141,7 +2223,7 @@
 
   async function removeNote(id = state.selectedId) {
     const n = notes.find((x) => x.id === id);
-    if (!n || !(await ask({ message: `"${noteName(n)}" 메모를 삭제할까요?\n삭제하면 되돌릴 수 없습니다.`, ok: '삭제', danger: true }))) return;
+    if (!n || !(await ask({ message: `"${noteName(n)}" note를 삭제할까요?\n삭제하면 되돌릴 수 없습니다.`, ok: '삭제', danger: true }))) return;
     const isCurrent = n.id === state.selectedId;
     const list = visible(), idx = list.indexOf(n);
     notes = notes.filter((x) => x.id !== n.id);
@@ -2163,7 +2245,7 @@
     const n = state.editing && editorOpen() ? draft() : current();
     if (!n) { root.innerHTML = ''; printTitle = null; return; }
     const blank = n.layout === 'blank';
-    renderSheets(root, paginate(docHtml(n), blank).pages, footLabel(n), blank);
+    renderSheets(root, paginate(docHtml(n), blank, n).pages, footLabel(n), blank, n);
     printTitle = noteName(n);
   }
 
@@ -2175,7 +2257,7 @@
     a.download = `notes-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}.json`;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    toast(`${notes.length}개 메모를 내보냈습니다.`);
+    toast(`notes ${notes.length}개를 내보냈습니다.`);
   }
 
   function importNotes(file) {
@@ -2183,15 +2265,15 @@
     reader.onload = async () => {
       let data;
       try { data = JSON.parse(reader.result); } catch (e) { toast('JSON 파일을 읽을 수 없습니다.'); return; }
-      // 예전 백업은 메모 배열, 지금 백업은 { groups, notes }
+      // 예전 백업은 note 배열, 지금 백업은 { groups, notes }
       const rawNotes = Array.isArray(data) ? data : data && Array.isArray(data.notes) ? data.notes : null;
-      if (!rawNotes) { toast('올바른 메모 백업 파일이 아닙니다.'); return; }
+      if (!rawNotes) { toast('올바른 notes 백업 파일이 아닙니다.'); return; }
       const incomingGroups = data && Array.isArray(data.groups) ? data.groups.map(sanitizeGroup).filter(Boolean) : [];
       const incoming = rawNotes.map(sanitizeNote).filter(Boolean);
-      if (!incoming.length) { toast('가져올 메모가 없습니다.'); return; }
+      if (!incoming.length) { toast('가져올 note가 없습니다.'); return; }
       const ids = new Set(notes.map((n) => n.id));
       const overlap = incoming.filter((n) => ids.has(n.id)).length;
-      if (!(await ask({ message: `${incoming.length}개 메모를 가져옵니다.${overlap ? `\n같은 ID의 메모 ${overlap}개는 덮어씁니다.` : ''}\n계속할까요?`, ok: '가져오기' }))) return;
+      if (!(await ask({ message: `notes ${incoming.length}개를 가져옵니다.${overlap ? `\n같은 ID의 note ${overlap}개는 덮어씁니다.` : ''}\n계속할까요?`, ok: '가져오기' }))) return;
       if (!(await leaveEdit())) return;
       const map = new Map(notes.map((n) => [n.id, n]));
       incoming.forEach((n) => map.set(n.id, n));
@@ -2201,7 +2283,7 @@
       groups = [...gmap.values()];
       fixGroupRefs();
       persist(); render();
-      toast(`${incoming.length}개 메모를 가져왔습니다.`);
+      toast(`notes ${incoming.length}개를 가져왔습니다.`);
     };
     reader.readAsText(file);
   }
@@ -2265,7 +2347,7 @@
     const c = e.target.closest('.note-item[data-id]');
     if (c) select(c.dataset.id);
   });
-  // 오른쪽 클릭: 메모 → 고정·그룹 이동·삭제, 그룹 → 이름 변경·삭제 등
+  // 오른쪽 클릭: note → 고정·그룹 이동·삭제, 그룹 → 이름 변경·삭제 등
   noteList.addEventListener('contextmenu', (e) => {
     const head = e.target.closest('[data-ghead]');
     const c = e.target.closest('.note-item[data-id]');
@@ -2367,6 +2449,7 @@
   main.addEventListener('change', (e) => {
     if (e.target.id === 'blockSel') exec('formatBlock', `<${e.target.value}>`);
     if (e.target.id === 'sizeSel') applyFontSize(parseFloat(e.target.value));
+    if (e.target.id === 'marginSel' || e.target.id === 'lhSel') changePageSetting(e.target.id === 'marginSel' ? { margin: e.target.value } : { lineHeight: parseFloat(e.target.value) });
   });
   main.addEventListener('input', (e) => {
     if (e.target.id === 'mdText' || (e.target.id === 'edTitle' && state.mode === 'md')) { schedulePreview(); return; }
@@ -2469,6 +2552,51 @@
     e.target.value = '';
   });
 
+  /* 프로필 이미지 올리기
+     고른 사진을 가운데 기준 정사각형으로 자르고 256×256 JPEG로 줄여서(보통 20~40KB)
+     계정의 image 칸에 저장한다. 서버는 형식과 크기(220KB 이하)를 한 번 더 검사한다. */
+  const AVATAR_SIZE = 256;
+  function toAvatarDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('이미지를 읽을 수 없습니다.'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('이미지를 읽을 수 없습니다.'));
+        img.onload = () => {
+          const side = Math.min(img.naturalWidth, img.naturalHeight); // 가운데 정사각형
+          const sx = (img.naturalWidth - side) / 2, sy = (img.naturalHeight - side) / 2;
+          const c = document.createElement('canvas');
+          c.width = c.height = AVATAR_SIZE;
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#fff'; // 투명한 PNG는 흰 배경으로
+          ctx.fillRect(0, 0, AVATAR_SIZE, AVATAR_SIZE);
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(img, sx, sy, side, side, 0, 0, AVATAR_SIZE, AVATAR_SIZE);
+          resolve(c.toDataURL('image/jpeg', 0.85));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+  $('#avatarFile').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type)) { toast('PNG, JPG, WEBP, GIF 이미지만 올릴 수 있습니다.'); return; }
+    if (file.size > 15 * 1024 * 1024) { toast('15MB 이하의 이미지를 골라 주세요.'); return; }
+    try {
+      const image = await toAvatarDataUrl(file);
+      await api('POST', '/api/auth/update-user', { image });
+      currentUser = { ...currentUser, image };
+      updateAccount();
+      toast('프로필 이미지를 바꿨습니다.');
+    } catch (err) {
+      toast(err.message || '프로필 이미지를 올리지 못했습니다.');
+    }
+  });
+
   $('#dlg').addEventListener('click', (e) => {
     const b = e.target.closest('[data-dlg]');
     if (b) closeDlg(b.dataset.dlg === 'ok');
@@ -2531,7 +2659,7 @@
     if (document.body.classList.contains('locked')) { $('#printRoot').innerHTML = ''; printTitle = null; return; }
     buildPrint();
     savedTitle = document.title;
-    if (printTitle) document.title = printTitle; // PDF 저장 시 파일 이름이 메모 제목이 되도록
+    if (printTitle) document.title = printTitle; // PDF 저장 시 파일 이름이 note 제목이 되도록
   });
   window.addEventListener('afterprint', () => { document.title = savedTitle; $('#printRoot').innerHTML = ''; });
   window.addEventListener('beforeunload', (e) => { if (dirty() || hasPending()) { e.preventDefault(); e.returnValue = ''; } });
@@ -2586,7 +2714,7 @@
     clearTimeout(sync.timer); clearTimeout(sync.retry);
     Object.assign(sync, { notes: new Map(), order: '[]', groups: '[]', timer: null, busy: false, again: false, error: null, retry: null });
   }
-  // 서버에서 내 메모를 받아 화면을 연다. 시작하면 마지막으로 편집한 메모를 보여준다
+  // 서버에서 내 note를 받아 화면을 연다. 시작하면 마지막으로 편집한 note를 보여준다
   async function loadAccount(user) {
     currentUser = user;
     try { localStorage.setItem(LAST_USER_KEY, user.username); } catch (e) {}
@@ -2604,13 +2732,13 @@
     enterApp();
     await offerLocalImport();
   }
-  // 계정이 생기기 전에 이 브라우저에만 저장해 둔 메모가 있으면 계정으로 옮길지 묻는다
+  // 계정이 생기기 전에 이 브라우저에만 저장해 둔 note가 있으면 계정으로 옮길지 묻는다
   async function offerLocalImport() {
     const local = readLocalData();
     try { localStorage.removeItem('knotes.auth'); localStorage.removeItem('knotes.session'); } catch (e) {} // 예전 잠금 화면용 기록
     if (!local.notes.length) return;
     const ok = await ask({
-      message: `이 브라우저에만 저장돼 있던 메모 ${local.notes.length}개가 있습니다.\n지금 계정으로 옮길까요?\n옮기면 다른 기기에서도 보이고, 이 브라우저의 예전 저장본은 지워집니다.`,
+      message: `이 브라우저에만 저장돼 있던 notes ${local.notes.length}개가 있습니다.\n지금 계정으로 옮길까요?\n옮기면 다른 기기에서도 보이고, 이 브라우저의 예전 저장본은 지워집니다.`,
       ok: '계정으로 옮기기',
     });
     if (!ok) { toast('나중에 다시 로그인하면 또 물어봅니다.'); return; }
@@ -2623,7 +2751,7 @@
     try {
       await flushSync();
       clearLocalData();
-      toast(`메모 ${added}개를 계정으로 옮겼습니다.`);
+      toast(`notes ${added}개를 계정으로 옮겼습니다.`);
     } catch (e) {
       toast('계정으로 옮기지 못했습니다. ' + (e.message || ''));
     }
@@ -2635,7 +2763,7 @@
     await doSync();
     if (sync.error) throw new Error(sync.error);
   }
-  // 저장하다가 로그인이 끝나 있으면: 화면의 메모는 그대로 두고 다시 로그인하게 한다
+  // 저장하다가 로그인이 끝나 있으면: 화면의 note는 그대로 두고 다시 로그인하게 한다
   function sessionExpired() {
     if (!currentUser) return;
     reauthUserId = currentUser.id;

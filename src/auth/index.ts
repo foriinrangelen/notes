@@ -50,7 +50,7 @@ export function createAuth(env: Env, requestOrigin: string) {
   const iterations = Number(env.PASSWORD_ITERATIONS) || 50_000;
 
   return betterAuth({
-    appName: '메모',
+    appName: 'Notes',
     baseURL,
     basePath: '/api/auth',             // Better Auth 주소의 앞부분
     secret: env.BETTER_AUTH_SECRET,    // 세션·쿠키 서명용 비밀값 (로컬: .dev.vars / 배포: wrangler secret)

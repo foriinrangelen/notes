@@ -23,7 +23,7 @@
  *    npm run db:generate -- --name 바꾼_내용
  * ============================================================================
  */
-import { index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { index, integer, primaryKey, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
 /** 만든 시각 / 고친 시각. 값을 안 주면 지금 시각이 들어가고, 고칠 때마다 updatedAt이 갱신된다 */
 const timestamps = {
@@ -101,7 +101,7 @@ export const rateLimit = sqliteTable('rate_limit', {
  *  (화면이 만든 id를 그대로 쓰기 때문).
  * ========================================================================= */
 
-/** 메모 */
+/** note (메모 한 개) */
 export const note = sqliteTable('note', {
   userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }), // 주인
   id: text('id').notNull(),                            // 화면이 만든 메모 id
@@ -111,11 +111,14 @@ export const note = sqliteTable('note', {
   pinned: integer('pinned', { mode: 'boolean' }).notNull().default(false),       // 목록 맨 위에 고정
   groupId: text('group_id'),                           // 들어 있는 그룹 id (없으면 null)
   sort: integer('sort').notNull().default(0),          // 목록 순서 (작을수록 위)
+  // 쪽 설정 (문서마다 다름)
+  margin: text('margin', { enum: ['normal', 'narrow', 'tight'] }).notNull().default('normal'), // A4 여백: 보통 20mm / 좁게 12.7mm / 아주 좁게 8mm
+  lineHeight: real('line_height').notNull().default(1.7), // 본문 줄 간격 (글자 크기의 배수, 1.0 ~ 2.0)
   createdAt: integer('created_at').notNull(),          // 만든 시각 (ms 숫자)
   updatedAt: integer('updated_at').notNull(),          // 마지막으로 저장한 시각 (ms 숫자)
 }, (t) => [primaryKey({ columns: [t.userId, t.id] })]);
 
-/** 메모 그룹(폴더) */
+/** notes 그룹(폴더) */
 export const noteGroup = sqliteTable('note_group', {
   userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }), // 주인
   id: text('id').notNull(),                            // 화면이 만든 그룹 id

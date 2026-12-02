@@ -68,6 +68,28 @@ app.use('/api/auth/*', async (c, next) => {
   if (foreignOrigin(c)) return c.json({ error: '잘못된 요청입니다.' }, 403);
   await next();
 });
+
+/* ---------------------------------------------------------------------------
+ * 프로필 이미지 검사 (POST /api/auth/update-user 의 image)
+ *  Better Auth는 image 값을 검사하지 않고 그대로 저장한다.
+ *  화면은 이미지를 256×256으로 줄여 data URL(문자열)로 보내므로,
+ *  "이미지 data URL이거나 비우기(null)"만 받고 크기도 제한한다.
+ *  (별도 저장소(R2) 없이 user.image 칸에 바로 저장하는 방식)
+ * ------------------------------------------------------------------------- */
+const MAX_AVATAR_CHARS = 300_000; // 약 220KB. 256×256 JPEG는 보통 20~40KB
+const AVATAR_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/;
+app.post('/api/auth/update-user', async (c, next) => {
+  let body: { image?: unknown } = {};
+  try { body = await c.req.raw.clone().json(); } catch { /* 형식 오류는 Better Auth가 처리 */ }
+  if (body && 'image' in body && body.image !== null && body.image !== '') {
+    const img = body.image;
+    if (typeof img !== 'string' || img.length > MAX_AVATAR_CHARS || !AVATAR_RE.test(img)) {
+      return c.json({ error: '프로필 이미지는 PNG·JPG·WEBP 형식이고 220KB 이하여야 합니다.' }, 400);
+    }
+  }
+  await next();
+});
+
 // 가입·로그인·로그아웃·세션 조회 등 /api/auth/ 아래 주소는 전부 Better Auth가 알아서 처리
 app.on(['GET', 'POST'], '/api/auth/*', (c) => c.get('auth').handler(c.req.raw));
 
