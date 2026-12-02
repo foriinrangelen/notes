@@ -15,7 +15,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate:local": "wrangler d1 migrations apply notes-db --local",
     "db:migrate:remote": "wrangler d1 migrations apply notes-db --remote",
-    "deploy": "npm run typecheck && wrangler d1 migrations apply notes-db --remote && wrangler deploy"
+    "deploy": "npm run typecheck && wrangler d1 migrations apply notes-db --remote && wrangler deploy",
+    "seed:local": "node scripts/seed-local.mjs"
   },
   "devDependencies": {
     "drizzle-kit": "^0.31.11",

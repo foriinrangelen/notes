@@ -1,3 +1,6 @@
 # 로컬 개발용 비밀값 예시. 이 파일을 복사해서 .dev.vars 로 만들고 값을 바꾼다.
 # .dev.vars 는 Git에 올라가지 않는다. 운영 값은 `npx wrangler secret put BETTER_AUTH_SECRET`으로 따로 넣는다.
 BETTER_AUTH_SECRET=change-me-to-a-long-random-string
+
+# (선택) 비밀번호 찾기 메일 발송용 Resend API 키. 없으면 로컬에서는 재설정 링크를 서버 로그(터미널)에 찍는다.
+# RESEND_API_KEY=re_xxxxxxxx
