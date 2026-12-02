@@ -4,7 +4,7 @@
 //  - 화면: knowledge-notes/ 폴더를 정적 파일로 배포 (요청 수 제한 없이 무료)
 //  - 서버: src/index.ts (Hono + Better Auth) 가 /api/* 요청을 처리
 //  - DB:   D1 데이터베이스 "notes-db" (Drizzle 마이그레이션: migrations/)
-//  - 이미지: R2 버킷 "notes-images" (본문 이미지 파일)
+//  - 파일:   KV "notes-blobs" (본문 이미지 · 프로필 이미지 · 파일 보관함)
 //  - 정리 작업: 매일 한 번 cron (휴지통 30일 지난 note, 쓰이지 않는 이미지, 만료된 토큰 정리)
 //
 //  이 파일을 고친 뒤에는 `npm run cf-typegen`으로 env 타입(worker-configuration.d.ts)을 다시 만든다.
