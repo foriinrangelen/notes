@@ -508,6 +508,26 @@
   .side-trash .cnt { margin-left: auto; font-size: 11.5px; }
   @media (max-width: 760px) { .trash { grid-template-columns: 1fr; grid-template-rows: auto 1fr; } .trash-list { border-right: 0; border-bottom: 1px solid var(--border); max-height: 45dvh; } }
 
+  /* 파일 보관함 */
+  .side-row { display: flex; gap: 2px; margin-bottom: 4px; }
+  .side-row .side-trash { flex: 1; width: auto; min-width: 0; margin-bottom: 0; white-space: nowrap; }
+  .cloud-drop { padding: 22px 16px; }
+  .cloud-usage { margin: 14px 2px 6px; font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 10px; }
+  .cloud-usage .bar { flex: 1; height: 6px; border-radius: 3px; background: var(--bg); border: 1px solid var(--border); overflow: hidden; }
+  .cloud-usage .bar i { display: block; height: 100%; background: var(--accent); }
+  .cloud-list { display: flex; flex-direction: column; max-height: min(48dvh, 420px); overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; }
+  .cloud-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+  .cloud-item:last-child { border-bottom: 0; }
+  .cloud-item > svg { flex: 0 0 auto; color: var(--muted); }
+  .cloud-item .ct { flex: 1; min-width: 0; }
+  .cloud-item .ct b { display: block; font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cloud-item .ct span { display: block; font-size: 11.5px; color: var(--muted); }
+  .cloud-item .prog { height: 4px; margin-top: 5px; border-radius: 2px; background: var(--bg); overflow: hidden; }
+  .cloud-item .prog i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .15s; }
+  .cloud-item .btn { flex: 0 0 auto; }
+  .cloud-item a.btn { color: var(--text); text-decoration: none; }
+  .cloud-empty { padding: 22px 12px; text-align: center; font-size: 12.5px; color: var(--muted); line-height: 1.6; }
+
   /* 공유 링크로 연 화면 (읽기 전용) */
   .share-page { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--bg); z-index: 120; }
   .share-page .toolbar .tb-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
@@ -621,10 +641,16 @@
     </div>
     <nav class="note-list" id="noteList" aria-label="notes 목록"></nav>
     <div class="side-foot">
-      <button class="side-trash" id="trashBtn" title="휴지통 (지운 notes는 30일 동안 보관)">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>
-        휴지통<span class="cnt"></span>
-      </button>
+      <div class="side-row">
+        <button class="side-trash" id="trashBtn" title="휴지통 (지운 notes는 30일 동안 보관)">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>
+          휴지통<span class="cnt"></span>
+        </button>
+        <button class="side-trash" id="cloudBtn" title="파일 보관함: 파일을 올려 두고 다른 기기에서 내려받기" hidden>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 8.5a4 4 0 0 1-.5 9.5z"/><path d="M12 15v-5M9.5 12.5 12 10l2.5 2.5"/></svg>
+          파일 보관함
+        </button>
+      </div>
       <button class="acct" id="acctBtn" aria-haspopup="menu" aria-expanded="false">
         <span class="avatar" id="acctAvatar"></span>
         <span class="acct-text"><span class="acct-name" id="acctName"></span><span class="acct-sub" id="acctSub"></span></span>
@@ -632,6 +658,7 @@
       </button>
       <input type="file" id="importFile" accept="application/json,.json" hidden>
       <input type="file" id="avatarFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+      <input type="file" id="cloudFile" multiple hidden>
     </div>
     <div class="side-resizer" id="sideResizer" role="separator" aria-orientation="vertical" aria-label="목록 너비 조절" title="끌어서 너비 조절 · 두 번 눌러 원래대로"></div>
   </aside>
@@ -721,8 +748,8 @@
   let notes = [];
   let trash = [];  // 휴지통에 넣은 notes (deletedAt 있음). 30일 뒤 완전히 지운다
   let groups = []; // [{ id, name, collapsed }]
-  // 서버가 켜 둔 기능 (/api/config): passwordReset=비밀번호 찾기 메일, images=R2 이미지 저장소
-  let config = { passwordReset: false, images: false };
+  // 서버가 켜 둔 기능 (/api/config): passwordReset=비밀번호 찾기 메일, images=이미지 저장소(KV), files=파일 보관함(KV)
+  let config = { passwordReset: false, images: false, files: false };
   const TRASH_DAYS = 30;
   const DAY_MS = 24 * 60 * 60 * 1000;
   const GROUPS_KEY = 'knotes.groups';
@@ -799,7 +826,7 @@
     }
     if (tag === 'IMG') {
       src = (node.getAttribute('src') || '').trim();
-      // data: 이미지(예전 방식), R2에 올린 이미지(/img/<id>), 외부 https 이미지만
+      // data: 이미지(예전 방식), 이미지 저장소에 올린 이미지(/img/<id>), 외부 https 이미지만
       if (!/^(data:image\/(png|jpe?g|gif|webp);base64,|https?:\/\/|\/img\/[A-Za-z0-9_-]{20,40}$)/i.test(src)) return;
     }
 
@@ -1375,6 +1402,7 @@
     $('#acctSub').textContent = `@${currentUser.username} · notes ${notes.filter((n) => !(state.isNew && n.id === state.selectedId)).length}개`;
     const tb = $('#trashBtn');
     if (tb) { tb.querySelector('.cnt').textContent = trash.length || ''; tb.classList.toggle('active', state.view === 'trash'); }
+    $('#cloudBtn').hidden = !config.files; // 서버에 저장소(KV)가 연결돼 있을 때만
   }
   const menuIcons = () => ({
     user: svg('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'),
@@ -2124,6 +2152,7 @@
           <tr><th>공유</th><td><strong>공유 → 링크 만들기</strong>. 링크를 아는 사람은 로그인 없이 읽기 전용으로 보고 출력할 수 있습니다. note를 고치면 링크 내용도 바로 바뀌고, <strong>링크 끊기</strong>를 누르거나 휴지통에 넣으면 더는 열리지 않습니다.</td></tr>
           <tr><th>버전 기록</th><td><strong>기록</strong> 버튼. 저장할 때 10분에 한 번씩 이전 내용이 남습니다(note마다 최근 20개). 골라서 A4로 미리 보고 되돌릴 수 있고, 되돌리기 전 내용도 기록에 남습니다.</td></tr>
           <tr><th>휴지통</th><td>삭제한 note는 휴지통에 30일 동안 남았다가 자동으로 지워집니다. 왼쪽 아래 <strong>휴지통</strong>에서 되살리거나 바로 완전히 지웁니다. 삭제 직후 알림의 <strong>되돌리기</strong>로도 되살립니다.</td></tr>
+          <tr><th>파일 보관함</th><td>왼쪽 아래 <strong>파일 보관함</strong>. 아무 파일이나 끌어다 놓거나 골라서 올려 두면(파일 하나 25MB, 모두 700MB까지), 같은 계정으로 로그인한 다른 기기에서 <strong>내려받기</strong>로 받을 수 있습니다. <strong>삭제</strong>는 한 번 더 눌러야 지워집니다.</td></tr>
         </tbody></table>
 
         ${sec('keys', '단축키')}
@@ -2546,8 +2575,8 @@
   }
 
   /* 본문 이미지 넣기
-     - 큰 사진은 줄인다 (R2에 올릴 때 가로 1600px, note 안에 넣을 때 1200px, JPEG)
-     - 서버에 이미지 저장소(R2)가 있으면 올리고 본문에는 주소(/img/<id>)만 넣는다 → note가 가볍다
+     - 큰 사진은 줄인다 (저장소에 올릴 때 가로 1600px, note 안에 넣을 때 1200px, JPEG)
+     - 서버에 이미지 저장소(KV)가 있으면 올리고 본문에는 주소(/img/<id>)만 넣는다 → note가 가볍다
      - 저장소가 없거나 오프라인이면 예전처럼 note 안에 data: 주소로 넣는다 */
   const readDataUrl = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
   const loadImg = (src) => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('이미지를 읽을 수 없습니다.')); i.src = src; });
@@ -3759,8 +3788,8 @@
     if (image.length > 290000) image = c.toDataURL('image/jpeg', 0.7);
     btn.disabled = true;
     try {
-      await api('POST', '/api/auth/update-user', { image });
-      currentUser = { ...currentUser, image };
+      const r = await api('POST', '/api/auth/update-user', { image });
+      currentUser = { ...currentUser, image: (r && typeof r.image === 'string' && r.image) || image }; // 서버가 저장소에 둔 주소 (/av/<id>)
       updateAccount();
       saveLocalSoon();
       closeModal();
@@ -3812,6 +3841,152 @@
   document.addEventListener('keydown', (e) => { // 사진 고르기 칸에서 Enter/Space = 파일 고르기
     if (modalOpen('avatar') && e.target.id === 'avDrop' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); $('#avatarFile').click(); }
   });
+
+  /* ---------- 파일 보관함 ----------
+     아무 파일이나 올려 두고, 같은 계정으로 로그인한 다른 기기에서 내려받는 임시 클라우드 (KV, src/routes/files.ts)
+     올리기: 끌어다 놓기 · 눌러서 고르기(여러 개). 하나씩 차례로 올리고 진행률을 보여 준다. 창을 닫아도 계속 올린다
+     삭제: 한 번 누르면 "정말 삭제"로 바뀌고, 3초 안에 한 번 더 누르면 지운다 */
+  const fmtBytes = (b) => (b < 1024 ? `${b}B` : b < 1048576 ? `${(b / 1024).toFixed(b < 10240 ? 1 : 0)}KB`
+    : b < 1073741824 ? `${(b / 1048576).toFixed(b < 10485760 ? 1 : 0)}MB` : `${(b / 1073741824).toFixed(1)}GB`);
+  const ICON_FILE = svg('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>');
+  const cloud = { files: null, used: 0, limits: { file: 25 * 1048576, total: 700 * 1048576, count: 500 }, queue: [], busy: false, armed: null, armTimer: 0, error: '' };
+
+  function openCloud() {
+    openModal({ title: '파일 보관함', width: 560, kind: 'cloud', onClick: onCloudClick });
+    $('#modalBody').innerHTML = `
+      <div class="drop-zone cloud-drop" id="cloudDrop" role="button" tabindex="0" data-cl="pick">
+        ${ICON_UPLOAD}
+        <strong>파일을 여기로 끌어다 놓으세요</strong>
+        <span>또는 눌러서 고르기 · 여러 개 한 번에 · 파일 하나 ${fmtBytes(cloud.limits.file)}까지</span>
+      </div>
+      <div class="cloud-usage" id="cloudUsage"></div>
+      <div class="cloud-list" id="cloudList"></div>`;
+    setModalFoot('<span class="hint">같은 계정으로 로그인한 다른 기기에서 내려받을 수 있습니다.</span><button class="btn" data-modal-close>닫기</button>');
+    renderCloud();
+    loadCloud();
+  }
+  async function loadCloud() {
+    try {
+      const r = await api('GET', '/api/files');
+      cloud.files = r.files; cloud.used = r.used; cloud.limits = r.limits; cloud.error = '';
+    } catch (e) {
+      cloud.error = e.message || '파일 목록을 불러오지 못했습니다.';
+    }
+    renderCloud();
+  }
+  function renderCloud() {
+    if (!modalOpen('cloud')) return;
+    const L = cloud.limits, files = cloud.files || [];
+    const pct = Math.min(100, (cloud.used / L.total) * 100);
+    $('#cloudUsage').innerHTML = cloud.files ? `<span>${fmtBytes(cloud.used)} / ${fmtBytes(L.total)} 사용 · 파일 ${files.length}개</span><span class="bar"><i style="width:${pct.toFixed(1)}%"></i></span>` : '';
+    const up = cloud.queue.map((u) => `
+      <div class="cloud-item" data-up="${u.key}">${ICON_FILE}
+        <div class="ct"><b>${esc(u.file.name)}</b><span>${u.started ? '올리는 중' : '기다리는 중'} · ${fmtBytes(u.file.size)}</span><div class="prog"><i style="width:${u.pct || 0}%"></i></div></div>
+        <button class="btn small" data-cl="cancel" data-key="${u.key}">취소</button>
+      </div>`).join('');
+    const rows = files.map((f) => `
+      <div class="cloud-item">${ICON_FILE}
+        <div class="ct"><b title="${esc(f.name)}">${esc(f.name)}</b><span>${fmtBytes(f.size)} · ${rel(f.createdAt)}</span></div>
+        <a class="btn small" href="/api/files/${encodeURIComponent(f.id)}" download title="이 기기에 내려받기">내려받기</a>
+        <button class="btn small danger" data-cl="del" data-id="${esc(f.id)}">${cloud.armed === f.id ? '정말 삭제' : '삭제'}</button>
+      </div>`).join('');
+    const empty = cloud.error ? esc(cloud.error) : !cloud.files ? '불러오는 중…' : '올린 파일이 없습니다.<br>여기에 올려 두면 다른 기기에서 같은 계정으로 로그인해 내려받을 수 있습니다.';
+    $('#cloudList').innerHTML = up + rows || `<div class="cloud-empty">${empty}</div>`;
+  }
+  // 고른 파일을 차례로 올린다 (한 번에 하나)
+  function queueCloud(list) {
+    const L = cloud.limits;
+    for (const file of list) {
+      if (file.size > L.file) { toast(`"${file.name}"은(는) ${fmtBytes(L.file)}보다 커서 올릴 수 없습니다.`); continue; }
+      cloud.queue.push({ key: uid(), file, pct: 0, started: false, xhr: null });
+    }
+    renderCloud();
+    pumpCloud();
+  }
+  function pumpCloud() {
+    if (cloud.busy) return;
+    const u = cloud.queue[0];
+    if (!u) return;
+    cloud.busy = true; u.started = true;
+    const xhr = new XMLHttpRequest(); // fetch는 올리기 진행률을 알 수 없어서 XHR을 쓴다
+    u.xhr = xhr;
+    xhr.open('POST', '/api/files');
+    xhr.setRequestHeader('X-Requested-With', 'knotes');
+    xhr.setRequestHeader('X-File-Name', encodeURIComponent(u.file.name));
+    xhr.upload.onprogress = (e) => {
+      if (!e.lengthComputable) return;
+      u.pct = Math.round((e.loaded / e.total) * 100);
+      const bar = modalOpen('cloud') && document.querySelector(`[data-up="${u.key}"] .prog i`);
+      if (bar) bar.style.width = u.pct + '%';
+    };
+    const done = (msg) => {
+      cloud.queue = cloud.queue.filter((x) => x !== u);
+      cloud.busy = false;
+      if (msg) toast(msg);
+      renderCloud();
+      pumpCloud();
+    };
+    xhr.onload = () => {
+      let r = null;
+      try { r = JSON.parse(xhr.responseText); } catch (e) {}
+      if (xhr.status === 200 && r && r.file) {
+        if (cloud.files) { cloud.files.unshift(r.file); cloud.used += r.file.size; }
+        done(modalOpen('cloud') ? '' : `"${r.file.name}"을(를) 파일 보관함에 올렸습니다.`);
+      } else done((r && r.error) || `"${u.file.name}"을(를) 올리지 못했습니다 (${xhr.status}).`);
+    };
+    xhr.onerror = () => done('서버에 연결할 수 없습니다. 인터넷 연결을 확인하세요.');
+    xhr.onabort = () => done('');
+    xhr.send(u.file);
+  }
+  async function onCloudClick(t) {
+    const el = t.closest('[data-cl]');
+    if (!el) return;
+    const act = el.dataset.cl;
+    if (act === 'pick') $('#cloudFile').click();
+    else if (act === 'cancel') {
+      const u = cloud.queue.find((x) => x.key === el.dataset.key);
+      if (!u) return;
+      if (u.xhr) u.xhr.abort(); else { cloud.queue = cloud.queue.filter((x) => x !== u); renderCloud(); }
+    } else if (act === 'del') {
+      const id = el.dataset.id;
+      clearTimeout(cloud.armTimer);
+      // 첫 번째 누름: 그 버튼만 "정말 삭제"로 바꾼다 (목록을 다시 그리지 않아서 두 번째 누름이 빗나가지 않게)
+      const label = (fid, text) => { const b = document.querySelector(`[data-cl="del"][data-id="${CSS.escape(fid)}"]`); if (b) b.textContent = text; };
+      if (cloud.armed !== id) {
+        if (cloud.armed) label(cloud.armed, '삭제');
+        cloud.armed = id; label(id, '정말 삭제');
+        cloud.armTimer = setTimeout(() => { if (cloud.armed === id) { cloud.armed = null; label(id, '삭제'); } }, 3000);
+        return;
+      }
+      cloud.armed = null;
+      el.disabled = true;
+      try {
+        await api('DELETE', '/api/files/' + encodeURIComponent(id));
+        const f = (cloud.files || []).find((x) => x.id === id);
+        if (f) { cloud.files = cloud.files.filter((x) => x !== f); cloud.used -= f.size; }
+      } catch (e) { toast(e.message); }
+      renderCloud();
+    }
+  }
+  $('#cloudBtn').addEventListener('click', openCloud);
+  $('#cloudFile').addEventListener('change', (e) => { const l = [...e.target.files]; e.target.value = ''; queueCloud(l); });
+  $('#modal').addEventListener('dragover', (e) => {
+    if (!modalOpen('cloud') || ![...e.dataTransfer.types].includes('Files')) return;
+    e.preventDefault();
+    $('#cloudDrop').classList.add('over');
+  });
+  $('#modal').addEventListener('dragleave', (e) => { const z = $('#cloudDrop'); if (z && modalOpen('cloud') && !$('#modal').contains(e.relatedTarget)) z.classList.remove('over'); });
+  $('#modal').addEventListener('drop', (e) => {
+    if (!modalOpen('cloud')) return;
+    e.preventDefault();
+    $('#cloudDrop').classList.remove('over');
+    queueCloud([...e.dataTransfer.files]);
+  });
+  document.addEventListener('keydown', (e) => { // 올리기 칸에서 Enter/Space = 파일 고르기
+    if (modalOpen('cloud') && e.target.id === 'cloudDrop' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); $('#cloudFile').click(); }
+  });
+  // 올리는 중에 창을 닫거나 새로 고치려 하면 한 번 묻는다
+  window.addEventListener('beforeunload', (e) => { if (cloud.queue.length) { e.preventDefault(); e.returnValue = ''; } });
 
   $('#dlg').addEventListener('click', (e) => {
     const b = e.target.closest('[data-dlg]');
@@ -4036,6 +4211,7 @@
     await clearLocalCopy(currentUser && currentUser.id); // 이 기기에 저장해 둔 notes도 지운다
     currentUser = null; reauthUserId = null;
     notes = []; trash = []; groups = [];
+    cloud.queue.splice(0).forEach((u) => u.xhr && u.xhr.abort()); cloud.files = null; cloud.used = 0; // 파일 보관함 올리기 중단
     closeModal();
     resetSync();
     Object.assign(state, { view: 'empty', selectedId: null, editing: false, isNew: false, edit: null, md: null, q: '' });

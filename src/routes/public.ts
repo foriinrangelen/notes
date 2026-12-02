@@ -24,7 +24,8 @@ export const publicApi = new Hono<AppEnv>();
 /* GET /api/config */
 publicApi.get('/config', (c) => c.json({
   passwordReset: canSendMail(c.env, new URL(c.req.url).origin), // 메일을 보낼 수 있을 때만 "비밀번호를 잊으셨나요?"를 보여 준다
-  images: !!c.env.IMAGES,                                        // R2에 이미지를 올릴 수 있는지 (없으면 본문에 넣는다)
+  images: !!c.env.BLOBS,                                         // 이미지를 KV에 올릴 수 있는지 (없으면 본문에 넣는다)
+  files: !!c.env.BLOBS,                                          // 파일 보관함을 쓸 수 있는지 (KV가 있어야 함)
 }));
 
 /* POST /api/password-reset

@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  본문 이미지 (Cloudflare R2)
+ *  본문 이미지 (Cloudflare Workers KV)
  * ============================================================================
  *
  *  POST /api/images   (로그인 필요)  이미지 파일을 그대로 본문(body)에 담아 보낸다
@@ -11,7 +11,9 @@
  *        (공유 링크로 연 사람, 출력·PDF에서도 보여야 해서 로그인을 요구하지 않는다)
  *
  *  예전처럼 이미지를 본문 안에 data: 주소로 넣으면 note 하나 1.9MB 제한에 금방 닿고 저장할 때마다 다시 보내야 한다.
- *  R2에 따로 두면 note에는 주소만 남아서 가볍다. (R2 무료: 저장 10GB, 읽기 월 1,000만 번)
+ *  KV에 따로 두면 note에는 주소만 남아서 가볍다. 키는 img/<id>, 형식은 KV 메타데이터에 둔다.
+ *  (KV 무료: 저장 1GB를 파일 보관함·프로필 이미지와 나눠 씀, 쓰기 하루 1,000번, 읽기 하루 10만 번.
+ *   한 번 받은 이미지는 브라우저·서비스 워커가 1년 동안 다시 쓰므로 읽기는 거의 늘지 않는다)
  *  어떤 note에도 쓰이지 않는 이미지는 매일 정리 작업이 지운다 → src/jobs/cleanup.ts
  * ============================================================================
  */
@@ -24,13 +26,13 @@ import type { AppEnv } from '../types';
 import { randomToken } from './notes';
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;     // 파일 하나 최대 5MB (화면이 보통 1600px로 줄여서 보낸다)
-const MAX_USER_BYTES = 500 * 1024 * 1024;    // 사용자 한 명 최대 500MB
+const MAX_USER_BYTES = 200 * 1024 * 1024;    // 사용자 한 명 최대 200MB (KV 무료 저장 1GB를 나눠 쓴다)
 const MAX_USER_IMAGES = 5000;                // 사용자 한 명 최대 5000개
 const TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'] as const;
 export const IMAGE_ID_RE = /^[A-Za-z0-9_-]{20,40}$/;
 
 /** 파일 앞부분(매직 넘버)으로 진짜 이미지인지 확인한다. Content-Type만 믿으면 다른 파일을 이미지라고 속여 올릴 수 있다 */
-function sniff(b: Uint8Array): (typeof TYPES)[number] | null {
+export function sniff(b: Uint8Array): (typeof TYPES)[number] | null {
   const at = (i: number, ...v: number[]) => v.every((x, k) => b[i + k] === x);
   if (at(0, 0x89, 0x50, 0x4e, 0x47)) return 'image/png';
   if (at(0, 0xff, 0xd8, 0xff)) return 'image/jpeg';
@@ -42,7 +44,7 @@ function sniff(b: Uint8Array): (typeof TYPES)[number] | null {
 /* POST /api/images — 로그인·출처 확인은 src/index.ts의 미들웨어가 먼저 한다 */
 export const images = new Hono<AppEnv>();
 images.post('/images', async (c) => {
-  if (!c.env.IMAGES) return c.json({ error: '이미지 저장소(R2)가 설정되지 않았습니다.' }, 503);
+  if (!c.env.BLOBS) return c.json({ error: '이미지 저장소(KV)가 설정되지 않았습니다.' }, 503);
   const userId = c.get('user').id;
   if (Number(c.req.header('Content-Length') || 0) > MAX_IMAGE_BYTES) return c.json({ error: '이미지는 5MB까지 올릴 수 있습니다.' }, 413);
   const buf = new Uint8Array(await c.req.arrayBuffer());
@@ -53,33 +55,37 @@ images.post('/images', async (c) => {
   const db = drizzle(c.env.DB, { schema });
   const [usage] = await db.select({ n: count(), bytes: sum(image.size) }).from(image).where(eq(image.userId, userId));
   if (usage.n >= MAX_USER_IMAGES || Number(usage.bytes || 0) + buf.byteLength > MAX_USER_BYTES) {
-    return c.json({ error: '이미지 저장 공간(500MB)을 다 썼습니다. 쓰지 않는 이미지가 든 notes를 정리해 주세요.' }, 413);
+    return c.json({ error: '이미지 저장 공간(200MB)을 다 썼습니다. 쓰지 않는 이미지가 든 notes를 정리해 주세요.' }, 413);
   }
 
   const id = randomToken(18); // 24자
-  await c.env.IMAGES.put(`images/${id}`, buf, { httpMetadata: { contentType: type }, customMetadata: { userId } });
+  await c.env.BLOBS.put(`img/${id}`, buf, { metadata: { type, userId } });
   await db.insert(image).values({ id, userId, contentType: type, size: buf.byteLength, createdAt: Date.now() });
   return c.json({ id, url: `/img/${id}` });
 });
 
-/* GET /img/:id — 한 번 올린 이미지는 바뀌지 않으므로 브라우저가 1년 동안 캐시해도 된다 */
-export async function serveImage(env: Env, id: string, req: Request): Promise<Response> {
-  if (!IMAGE_ID_RE.test(id) || !env.IMAGES) return new Response('Not found', { status: 404 });
-  const obj = await env.IMAGES.get(`images/${id}`, { onlyIf: req.headers });
-  if (!obj) return new Response('Not found', { status: 404 });
+/* 한 번 올린 이미지는 바뀌지 않으므로(바꾸면 새 id) 브라우저가 1년 동안 캐시해도 된다.
+   ETag는 id 그대로라서, 브라우저가 이미 가진 이미지면 KV를 읽지 않고 304로 답한다 */
+export async function serveBlob(env: Env, key: string, id: string, req: Request): Promise<Response> {
+  if (!IMAGE_ID_RE.test(id) || !env.BLOBS) return new Response('Not found', { status: 404 });
+  const etag = `"${id}"`;
   const headers = new Headers({
-    'Content-Type': obj.httpMetadata?.contentType || 'application/octet-stream',
     'Cache-Control': 'public, max-age=31536000, immutable',
     'X-Content-Type-Options': 'nosniff',          // 이미지가 아닌 것으로 해석하지 않게
     'Content-Security-Policy': "default-src 'none'; sandbox",
-    ETag: obj.httpEtag,
+    ETag: etag,
   });
-  if (!('body' in obj)) return new Response(null, { status: 304, headers }); // If-None-Match가 맞으면 본문 없이
-  return new Response(obj.body, { headers });
+  if (req.headers.get('If-None-Match') === etag) return new Response(null, { status: 304, headers });
+  const { value, metadata } = await env.BLOBS.getWithMetadata<{ type?: string }>(key + id, 'stream');
+  if (!value) return new Response('Not found', { status: 404 });
+  headers.set('Content-Type', metadata?.type || 'application/octet-stream');
+  return new Response(value, { headers });
 }
+/* GET /img/:id */
+export const serveImage = (env: Env, id: string, req: Request) => serveBlob(env, 'img/', id, req);
 
-/** 정리 작업용: 이미지 행과 R2 파일을 함께 지운다 */
+/** 정리 작업용: 이미지 행과 KV의 파일을 함께 지운다 */
 export async function deleteImage(env: Env, userId: string, id: string) {
-  await env.IMAGES.delete(`images/${id}`);
+  await env.BLOBS.delete(`img/${id}`);
   await drizzle(env.DB, { schema }).delete(image).where(and(eq(image.userId, userId), eq(image.id, id)));
 }

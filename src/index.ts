@@ -13,12 +13,14 @@
  *    /api/config            화면이 켤 기능 (비밀번호 찾기, 이미지 저장소)       ┐ 로그인 없이
  *    /api/password-reset    비밀번호 재설정 메일 요청                          │
  *    /api/public/share/:t   공유 링크로 연 note (읽기 전용)                    │
- *    /img/:id               R2에 올린 본문 이미지                              │
+ *    /img/:id               KV에 올린 본문 이미지                              │
+ *    /av/:id                KV에 올린 프로필 이미지                            │
  *    /s/:token              공유 링크 화면 (index.html을 그대로 내보냄)         ┘
  *    /api/data              내 notes·그룹 불러오기                             ┐ 로그인해야 쓸 수 있음
  *    /api/sync              바뀐 notes 저장                                   │
  *    /api/notes/:id/...     버전 기록, 공유 링크 관리                          │
- *    /api/images            본문 이미지 올리기                                ┘
+ *    /api/images            본문 이미지 올리기                                │
+ *    /api/files             파일 보관함 (올리기·목록·내려받기·삭제)            ┘
  *
  *  처리 순서(미들웨어)
  *    1) /api/* 공통    : 요청마다 Better Auth 인스턴스를 만들어 둔다 + 응답 캐시 금지
@@ -30,7 +32,8 @@
  *  관련 파일
  *    src/auth/index.ts      Better Auth 설정
  *    src/routes/notes.ts    notes API (불러오기·저장·버전 기록·공유 링크)
- *    src/routes/images.ts   본문 이미지 (R2)
+ *    src/routes/images.ts   본문 이미지 (KV)
+ *    src/routes/files.ts    파일 보관함 (KV)
  *    src/routes/public.ts   로그인 없이 쓰는 API
  *    src/jobs/cleanup.ts    매일 정리 작업
  *    src/db/schema.ts       DB 테이블 정의
@@ -41,7 +44,9 @@ import { createMiddleware } from 'hono/factory';
 import { HTTPException } from 'hono/http-exception';
 import { createAuth } from './auth';
 import { cleanup } from './jobs/cleanup';
-import { images, serveImage } from './routes/images';
+import { files } from './routes/files';
+import { images, serveBlob, serveImage, sniff } from './routes/images';
+import { randomToken } from './routes/notes';
 import { notes } from './routes/notes';
 import { publicApi } from './routes/public';
 import type { AppEnv } from './types';
@@ -85,24 +90,53 @@ app.use('/api/auth/*', async (c, next) => {
 });
 
 /* ---------------------------------------------------------------------------
- * 프로필 이미지 검사 (POST /api/auth/update-user 의 image)
- *  Better Auth는 image 값을 검사하지 않고 그대로 저장한다.
- *  화면은 이미지를 256×256으로 줄여 data URL(문자열)로 보내므로,
- *  "이미지 data URL이거나 비우기(null)"만 받고 크기도 제한한다.
- *  (별도 저장소(R2) 없이 user.image 칸에 바로 저장하는 방식)
+ * 프로필 이미지 (POST /api/auth/update-user 의 image)
+ *  화면은 이미지를 256×256으로 줄여 data URL(문자열)로 보낸다.
+ *  여기서 형식·크기를 검사한 뒤 KV("av/<id>")에 저장하고, Better Auth에는 주소 "/av/<id>"만 넘긴다.
+ *  → user 테이블과 세션 응답이 가볍다. 바꾸거나 지우면 예전 이미지는 KV에서 지운다.
+ *  Better Auth는 image 값을 검사하지 않으므로, data URL과 비우기(null) 말고는 받지 않는다 (아무 주소나 넣지 못하게).
+ *  KV가 없으면 예전처럼 data URL을 user.image 칸에 그대로 저장한다.
  * ------------------------------------------------------------------------- */
 const MAX_AVATAR_CHARS = 300_000; // 약 220KB. 256×256 JPEG는 보통 20~40KB
-const AVATAR_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/;
-app.post('/api/auth/update-user', async (c, next) => {
-  let body: { image?: unknown } = {};
+const AVATAR_RE = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+=*)$/;
+const avatarIdOf = (img: string | null | undefined) => /^\/av\/([A-Za-z0-9_-]{20,40})$/.exec(img || '')?.[1] || null;
+app.post('/api/auth/update-user', async (c) => {
+  const auth = c.get('auth');
+  let body: Record<string, unknown> | null = null;
   try { body = await c.req.raw.clone().json(); } catch { /* 형식 오류는 Better Auth가 처리 */ }
-  if (body && 'image' in body && body.image !== null && body.image !== '') {
-    const img = body.image;
-    if (typeof img !== 'string' || img.length > MAX_AVATAR_CHARS || !AVATAR_RE.test(img)) {
-      return c.json({ error: '프로필 이미지는 PNG·JPG·WEBP 형식이고 220KB 이하여야 합니다.' }, 400);
-    }
+  if (!body || typeof body !== 'object' || !('image' in body)) return auth.handler(c.req.raw); // 이름 바꾸기 등
+  const img = body.image;
+  const m = typeof img === 'string' && img.length <= MAX_AVATAR_CHARS ? AVATAR_RE.exec(img) : null;
+  if (img !== null && img !== '' && !m) return c.json({ error: '프로필 이미지는 PNG·JPG·WEBP 형식이고 220KB 이하여야 합니다.' }, 400);
+  if (!c.env.BLOBS) return auth.handler(c.req.raw);
+
+  const s = await auth.api.getSession({ headers: c.req.raw.headers });
+  if (!s) return c.json({ error: '로그인이 필요합니다.' }, 401);
+  const oldId = avatarIdOf(s.user.image);
+  let newId: string | null = null;
+  if (m) {
+    const bytes = Uint8Array.from(atob(m[2]), (ch) => ch.charCodeAt(0));
+    const type = sniff(bytes);
+    if (!type || type === 'image/gif') return c.json({ error: '프로필 이미지는 PNG·JPG·WEBP 형식이어야 합니다.' }, 400);
+    newId = randomToken(18);
+    await c.env.BLOBS.put(`av/${newId}`, bytes, { metadata: { type, userId: s.user.id } });
   }
-  await next();
+  body.image = newId ? `/av/${newId}` : null;
+  const headers = new Headers(c.req.raw.headers);
+  headers.delete('content-length');
+  const res = await auth.handler(new Request(c.req.raw.url, { method: 'POST', headers, body: JSON.stringify(body) }));
+  if (res.ok) {
+    if (oldId && oldId !== newId) c.executionCtx.waitUntil(c.env.BLOBS.delete(`av/${oldId}`));
+    // 화면이 새 주소를 알 수 있게 응답에 image를 붙인다
+    let data: Record<string, unknown> = {};
+    try { data = await res.clone().json(); } catch { /* 본문 없음 */ }
+    const out = new Response(JSON.stringify({ ...data, image: body.image }), res);
+    out.headers.set('Content-Type', 'application/json');
+    out.headers.delete('content-length');
+    return out;
+  }
+  if (newId) c.executionCtx.waitUntil(c.env.BLOBS.delete(`av/${newId}`));
+  return res;
 });
 
 // 가입·로그인·로그아웃·세션 조회 등 /api/auth/ 아래 주소는 전부 Better Auth가 알아서 처리
@@ -149,13 +183,17 @@ app.use('/api/data', requireUser);                // 불러오기: 로그인만 
 app.use('/api/sync', sameOrigin, requireUser);    // 저장: 출처·헤더 확인 → 로그인 확인
 app.use('/api/notes/*', sameOrigin, requireUser); // 버전 기록·공유 링크
 app.use('/api/images', sameOrigin, requireUser);  // 이미지 올리기
+app.use('/api/files', sameOrigin, requireUser);   // 파일 보관함 목록·올리기
+app.use('/api/files/*', sameOrigin, requireUser); //             내려받기·삭제
 app.route('/api', notes);                         // 실제 처리는 src/routes/notes.ts
 app.route('/api', images);                        //              src/routes/images.ts
+app.route('/api', files);                         //              src/routes/files.ts
 
 /* ---------------------------------------------------------------------------
  * 본문 이미지 파일 (로그인 불필요, 추측할 수 없는 주소) → src/routes/images.ts
  * ------------------------------------------------------------------------- */
 app.get('/img/:id', (c) => serveImage(c.env, c.req.param('id'), c.req.raw));
+app.get('/av/:id', (c) => serveBlob(c.env, 'av/', c.req.param('id'), c.req.raw)); // 프로필 이미지
 
 /* ---------------------------------------------------------------------------
  * 공유 링크 화면: /s/<token> 으로 들어오면 index.html을 내보내고,

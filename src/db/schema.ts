@@ -15,7 +15,8 @@
  *      noteGroup     note 그룹(폴더)
  *      noteVersion   note의 이전 내용 (버전 기록). 덮어쓸 때 예전 내용을 남긴다
  *      share         읽기 전용 공유 링크 (/s/토큰)
- *      image         R2에 올린 이미지 목록 (주인·크기. 파일 자체는 R2에 있다)
+ *      image         KV에 올린 본문 이미지 목록 (주인·크기. 파일 자체는 KV에 있다)
+ *      cloud_file    파일 보관함 목록 (이름·크기. 파일 자체는 KV에 있다)
  *
  *  - 코드에서 쓰는 이름(camelCase, 예: userId)과 DB 칼럼 이름(snake_case, 예: user_id)을 따로 적는다.
  *  - 시간: Better Auth 테이블은 Date로 다룬다(DB에는 ms 숫자로 저장).
@@ -167,8 +168,8 @@ export const share = sqliteTable('share', {
 }, (t) => [uniqueIndex('share_note_idx').on(t.userId, t.noteId)]);
 
 /**
- * R2에 올린 이미지 (본문 이미지)
- *  파일은 R2 버킷의 "images/<id>"에 있고, 본문에는 "/img/<id>" 주소만 들어간다.
+ * KV에 올린 이미지 (본문 이미지)
+ *  파일은 KV의 "img/<id>"에 있고, 본문에는 "/img/<id>" 주소만 들어간다.
  *  id는 추측할 수 없는 무작위 문자열이라 주소를 아는 사람만 볼 수 있다 (공유 링크·출력에서도 보이도록).
  *  어떤 note에도 쓰이지 않는 이미지는 매일 한 번 정리 작업(cron)이 지운다.
  */
@@ -180,3 +181,13 @@ export const image = sqliteTable('image', {
   createdAt: integer('created_at').notNull(),
   checkedAt: integer('checked_at').notNull().default(0), // 정리 작업이 마지막으로 "쓰이는지" 확인한 시각 (오래된 것부터 돌아가며 확인)
 }, (t) => [index('image_user_idx').on(t.userId), index('image_checked_idx').on(t.checkedAt)]);
+
+/* 파일 보관함: 아무 파일이나 올려 두고 다른 기기에서 내려받는 임시 클라우드.
+   실제 파일은 KV의 file/<userId>/<id>에 있고, 여기에는 이름·크기만 둔다 → src/routes/files.ts */
+export const cloudFile = sqliteTable('cloud_file', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),                        // 올린 파일 이름 (내려받을 때 그대로 쓴다)
+  size: integer('size').notNull(),                     // 바이트
+  createdAt: integer('created_at').notNull(),
+}, (t) => [index('cloud_file_user_idx').on(t.userId, t.createdAt)]);

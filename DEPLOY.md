@@ -10,10 +10,11 @@
                      ├─ 서버: src/index.ts  (Hono, TypeScript)
                      │    ├─ /api/auth/*  Better Auth (가입·로그인·세션·비밀번호 변경·재설정)
                      │    ├─ /api/data, /api/sync, /api/notes/*  메모·버전 기록·공유 링크 (로그인 필요)
-                     │    ├─ /api/images, /img/:id  본문 이미지 올리기·보기
+                     │    ├─ /api/images, /img/:id, /av/:id  본문 이미지 올리기·보기, 프로필 이미지
+                     │    ├─ /api/files  파일 보관함 (올리기·목록·내려받기·삭제)
                      │    └─ /api/config, /api/password-reset, /api/public/share/:token  (로그인 불필요)
                      ├─ DB:   D1 "notes-db" (Drizzle ORM, 마이그레이션은 migrations/)
-                     ├─ 이미지: R2 "notes-images"
+                     ├─ 파일:  KV "notes-blobs" (본문 이미지 · 프로필 이미지 · 파일 보관함)
                      ├─ 메일: Resend API (비밀번호 재설정 메일)
                      └─ 매일 03:17(한국 시각) 정리 작업: 30일 지난 휴지통, 안 쓰는 이미지, 만료 토큰
 ```
@@ -25,7 +26,8 @@
 | `src/auth/index.ts` | Better Auth 설정 (아이디 로그인, 세션, 시도 제한) |
 | `src/auth/password.ts` | 비밀번호 해시 (PBKDF2) |
 | `src/routes/notes.ts` | 메모 API (저장·버전 기록·공유 링크) |
-| `src/routes/images.ts` | 본문 이미지 (R2) |
+| `src/routes/images.ts` | 본문 이미지 (KV) |
+| `src/routes/files.ts` | 파일 보관함 (KV) |
 | `src/routes/public.ts` | 로그인 없이 쓰는 API (설정, 비밀번호 재설정 요청, 공유 링크 읽기) |
 | `src/jobs/cleanup.ts` | 매일 도는 정리 작업 (Cron Trigger) |
 | `src/mail.ts` | 메일 보내기 (Resend). 키가 없으면 로컬에서는 터미널에 링크를 찍는다 |
@@ -74,14 +76,16 @@ $b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create
 이 값은 잃어버려도 되지만 **바꾸면 모든 사용자가 다시 로그인해야** 합니다. 파일이나 채팅에 붙여 넣지 마세요.
 (로컬 개발용 값은 `.dev.vars`에 따로 있습니다.)
 
-### 1-3a. 이미지 저장소(R2) 만들기 (한 번만)
-Cloudflare 대시보드 → R2에서 **R2를 한 번 활성화**한 뒤(무료 한도 안에서는 요금 없음, 결제 수단 등록이 필요할 수 있음):
+### 1-3a. 파일 저장소(KV) 만들기 (한 번만)
+본문 이미지 · 프로필 이미지 · 파일 보관함은 Workers KV에 저장합니다. 무료 플랜 그대로, 결제 수단 없이 쓸 수 있습니다.
 ```powershell
-npx wrangler r2 bucket create notes-images
+npx wrangler kv namespace create notes-blobs
 ```
-그다음 `wrangler.jsonc`의 `r2_buckets` 세 줄 주석을 풀고 배포합니다. (지금은 R2가 꺼진 계정이라 주석 처리해 두었습니다.)
-- 연결이 없으면 이미지는 예전처럼 note 본문 안에 들어갑니다 (note 하나 약 1.9MB까지). 나머지 기능은 그대로 동작합니다.
-- 주석을 푼 상태에서 버킷이 없으면 배포가 실패합니다.
+- 나온 `id`를 `wrangler.jsonc`의 `kv_namespaces` → `BLOBS`의 `id`에 넣습니다. (이 저장소의 id는 이미 들어 있습니다)
+- 키: `img/<id>` 본문 이미지, `av/<id>` 프로필 이미지, `file/<userId>/<id>` 파일 보관함
+- 무료 한도: 저장 1GB, 쓰기·삭제 하루 1,000번, 읽기 하루 10만 번, 값 하나 25MB.
+  그래서 사용자 한 명당 이미지 200MB, 파일 보관함 700MB(파일 하나 25MB)로 제한합니다.
+- KV는 전 세계에 퍼지는 데 최대 1분쯤 걸려서, 올린 직후 먼 지역의 다른 기기에서는 잠깐 안 보일 수 있습니다.
 
 ### 1-3b. 메일 보내기 설정 (비밀번호 찾기, 선택)
 [Resend](https://resend.com)에서 API 키를 만들어 넣습니다.
@@ -229,6 +233,6 @@ DB 전체(계정·메모 포함)를 SQL로 받습니다. 개인정보가 들어 
 ## 6. 다음 단계 후보
 
 - **이메일 인증**: 메일 발송은 연결되어 있으므로 Better Auth `emailVerification` 설정만 추가하면 됨
-- **회원 탈퇴**: Better Auth `user.deleteUser` 설정 + 화면 (R2 이미지도 함께 지우기)
+- **회원 탈퇴**: Better Auth `user.deleteUser` 설정 + 화면 (KV의 이미지·파일도 함께 지우기)
 - **동시 편집 충돌 처리**: 두 기기에서 같은 메모를 동시에 고치면 나중에 저장한 쪽이 남음
 - **React 전환**: 화면만 바꾸고 `/api/*`는 그대로 사용. 로그인은 `better-auth/react`의 `createAuthClient`(+ `usernameClient` 플러그인)로 같은 주소를 부르면 됨. 빌드 결과 폴더를 `wrangler.jsonc`의 `assets.directory`로 지정
