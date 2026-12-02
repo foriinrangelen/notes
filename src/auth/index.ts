@@ -11,6 +11,9 @@
  *    GET  /api/auth/get-session        지금 로그인한 사용자 (없으면 null)
  *    POST /api/auth/update-user        표시 이름 변경 { name }
  *    POST /api/auth/change-password    비밀번호 변경 { currentPassword, newPassword, revokeOtherSessions }
+ *    POST /api/auth/request-password-reset  재설정 메일 요청 { email, redirectTo }  ← 화면은 /api/password-reset을 거쳐서 부른다
+ *    GET  /api/auth/reset-password/:token   메일의 링크. 토큰을 확인하고 redirectTo?token=... 으로 보낸다
+ *    POST /api/auth/reset-password     새 비밀번호 저장 { newPassword, token }
  *
  *  정책 요약
  *    - 로그인은 "아이디"로 한다(username 플러그인). 가입할 때 이메일도 받아 둔다(나중에 비밀번호 찾기용).
@@ -18,6 +21,8 @@
  *    - 로그인 상태는 쿠키(HttpOnly, SameSite=Lax, https면 Secure)로 유지한다.
  *    - 세션은 30일. 쓰는 동안 하루에 한 번씩 만료일이 연장된다.
  *      "자동 로그인"을 끄고 로그인하면(rememberMe: false) 브라우저를 닫을 때 끝난다.
+ *    - 비밀번호를 잊으면 가입 때 받은 이메일로 재설정 링크(1시간 유효)를 보낸다 → src/mail.ts
+ *      재설정하면 모든 기기의 로그인이 끊긴다.
  *    - 로그인·가입 시도 횟수를 IP별로 제한한다. 기록은 DB(rate_limit 테이블)에 남긴다.
  *      (Workers는 요청마다 메모리가 공유되지 않아서 메모리에 세면 제한이 안 걸림)
  *
@@ -31,6 +36,7 @@ import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { username } from 'better-auth/plugins/username';
 import { drizzle } from 'drizzle-orm/d1';
 import * as schema from '../db/schema';
+import { resetPasswordMail, sendMail } from '../mail';
 import { hashPassword, verifyPassword } from './password';
 
 const DAY = 60 * 60 * 24; // 하루(초). Better Auth의 시간 설정은 초 단위
@@ -42,8 +48,9 @@ export const USERNAME_RE = /^[\p{L}\p{N}_.-]+$/u;
  * 요청 하나를 처리할 Better Auth 인스턴스를 만든다.
  * @param env            Cloudflare 바인딩과 환경 변수 (wrangler.jsonc, .dev.vars)
  * @param requestOrigin  지금 접속한 주소 (예: https://notes.example.workers.dev)
+ * @param waitUntil      응답을 보낸 뒤에도 마저 실행할 작업을 맡기는 함수 (메일 발송용. Workers의 ctx.waitUntil)
  */
-export function createAuth(env: Env, requestOrigin: string) {
+export function createAuth(env: Env, requestOrigin: string, waitUntil: (p: Promise<unknown>) => void = () => {}) {
   // 내 도메인을 연결했다면 wrangler.jsonc의 BETTER_AUTH_URL로 고정하는 것을 권장. 비어 있으면 접속 주소를 쓴다
   const baseURL = env.BETTER_AUTH_URL || requestOrigin;
   // 비밀번호 해시 반복 횟수 (wrangler.jsonc의 PASSWORD_ITERATIONS)
@@ -70,6 +77,13 @@ export function createAuth(env: Env, requestOrigin: string) {
         hash: (password) => hashPassword(password, iterations),
         verify: ({ hash, password }) => verifyPassword(hash, password),
       },
+      // 비밀번호 재설정 메일. 응답을 먼저 보내고 메일은 뒤에서 보낸다
+      // (기다렸다 응답하면 "가입된 이메일이면 느리다"는 차이로 가입 여부가 드러날 수 있어서)
+      sendResetPassword: async ({ user, url }) => {
+        waitUntil(sendMail(env, baseURL, resetPasswordMail(user.email, user.name, url)));
+      },
+      resetPasswordTokenExpiresIn: 60 * 60, // 재설정 링크 유효 시간: 1시간
+      revokeSessionsOnPasswordReset: true,  // 재설정하면 다른 기기의 로그인을 모두 끊는다
     },
 
     plugins: [
@@ -99,6 +113,8 @@ export function createAuth(env: Env, requestOrigin: string) {
         '/sign-in/email': { window: 15 * 60, max: 10 },
         '/sign-up/email': { window: 60 * 60, max: 10 },    // 가입: 1시간에 10번
         '/change-password': { window: 15 * 60, max: 10 },  // 비밀번호 변경: 15분에 10번
+        '/request-password-reset': { window: 60 * 60, max: 5 }, // 재설정 메일: 1시간에 5번 (메일 폭탄 방지)
+        '/reset-password': { window: 15 * 60, max: 10 },   // 새 비밀번호 저장: 15분에 10번
       },
     },
 

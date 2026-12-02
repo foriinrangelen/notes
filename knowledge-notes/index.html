@@ -210,27 +210,99 @@
 
   /* 서식 도구 막대 */
   .fmtbar {
-    flex: 0 0 auto; display: flex; align-items: center; gap: 2px; padding: 6px 12px; overflow-x: auto;
-    background: var(--surface); border-bottom: 1px solid var(--border); scrollbar-width: thin;
+    flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; row-gap: 4px; padding: 5px 8px; overflow-x: auto;
+    background: var(--surface); border-bottom: 1px solid var(--border); scrollbar-width: none;
   }
-  .fmtbar .sep { width: 1px; height: 20px; background: var(--border); margin: 0 6px; flex: 0 0 auto; }
+  /* 너비가 모자라면 두 줄로 접는다 (휴대폰 너비에서는 한 줄로 두고 옆으로 밀기) */
+  .fmtbar::-webkit-scrollbar { display: none; }
+  /* 무리마다 얇은 세로줄로 나눈다 */
+  .tb-grp { display: flex; align-items: center; gap: 1px; flex: 0 0 auto; padding: 0 4px; }
+  .tb-grp + .tb-grp { border-left: 1px solid var(--border); }
+  .fmtbar .sep, .tbl-bar .sep { width: 1px; height: 18px; background: var(--border); margin: 0 4px; flex: 0 0 auto; }
   .tb {
-    min-width: 30px; height: 30px; padding: 0 6px; border: 1px solid transparent; border-radius: 5px; background: none;
-    display: inline-grid; place-items: center; flex: 0 0 auto; font-size: 13px; color: var(--text);
+    min-width: 30px; height: 30px; padding: 0 6px; border: 1px solid transparent; border-radius: 6px; background: none;
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px; flex: 0 0 auto; font-size: 13px; color: var(--text);
+    transition: background .12s;
   }
   .tb:hover { background: var(--hover); }
+  .tb:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .tb.on { background: var(--accent-soft); border-color: rgba(246, 130, 31, .45); }
-  .tb.text { padding: 0 8px; font-size: 12.5px; }
+  .tb.text { padding: 0 9px; font-size: 12.5px; white-space: nowrap; }
+  .tb.danger { color: var(--danger); }
   .tb b, .tb i, .tb u, .tb s { font: 600 15px/1 Georgia, "Times New Roman", serif; }
-  .tb-lbl { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); flex: 0 0 auto; white-space: nowrap; }
-  .tb-select { height: 30px; border: 1px solid var(--border); border-radius: 5px; background: var(--surface); padding: 0 6px; font-size: 13px; flex: 0 0 auto; }
+  .tb-size .tb { font-size: 16px; font-weight: 600; min-width: 26px; }
+  /* 쪽 설정 무리: 작은 이름표 + 고르기 */
+  .tb-lbl { display: inline-flex; align-items: center; gap: 5px; flex: 0 0 auto; font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .tb-lbl + .tb-lbl { margin-left: 6px; }
+  .tb-lbl .tb-select { color: var(--text); }
+  .tb-page .tb.text { margin-left: 4px; }
+  .mdbar .tb-page { display: inline-flex; align-items: center; gap: 2px; }
+  .tb-select { height: 30px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); padding: 0 6px; font-size: 13px; flex: 0 0 auto; color: var(--text); }
+  .tb-block { min-width: 84px; }
   .clr { display: grid; justify-items: center; font: 700 14px/1 var(--font); }
   .clr i { display: block; width: 14px; height: 3px; border-radius: 1px; margin-top: 2px; background: #d0342c; }
-  .tbl-group { display: inline-flex; align-items: center; gap: 2px; }
+  /* 표 편집 막대: 표 바로 위에 뜬다 (placeTblBar가 위치를 정함) */
+  .tbl-bar {
+    position: fixed; z-index: 50; display: flex; align-items: center; gap: 1px; padding: 3px;
+    max-width: calc(100vw - 16px); overflow-x: auto; scrollbar-width: none;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow);
+  }
+  .tbl-bar[hidden] { display: none; }
+  .tbl-bar .tb { height: 28px; }
+  .tbl-lbl { display: inline-flex; align-items: center; gap: 5px; padding: 0 8px 0 6px; font-size: 12px; font-weight: 600; color: var(--muted); flex: 0 0 auto; }
+  .tbl-lbl svg { width: 14px; height: 14px; }
   .pop {
     position: fixed; z-index: 60; background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
     box-shadow: var(--shadow); padding: 8px; display: flex; gap: 6px;
   }
+
+  /* 쪽 설정 창 */
+  .ps { display: grid; grid-template-columns: 1fr 170px; gap: 18px; align-items: start; }
+  .ps-form .form-row { margin-bottom: 14px; }
+  .ps-form .field { font-weight: 400; height: 34px; }
+  .opt-seg { display: flex; flex-wrap: wrap; gap: 4px; }
+  .opt-seg button {
+    flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+    min-height: 34px; padding: 4px 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface);
+    font-size: 13px; font-weight: 500; color: var(--text); white-space: nowrap;
+  }
+  .opt-seg button small { font-size: 10.5px; color: var(--muted); font-weight: 400; }
+  .opt-seg button:hover { border-color: var(--accent); }
+  .opt-seg button[aria-checked="true"] { border-color: var(--accent); background: var(--accent-soft); font-weight: 650; box-shadow: inset 0 0 0 1px var(--accent); }
+  .ps-form .opt-seg + .field { margin-top: 6px; }
+  .ps-preview { position: sticky; top: 0; display: grid; justify-items: center; gap: 6px; padding: 12px 0; background: var(--desk); border-radius: 8px; font-size: 11px; color: var(--muted); }
+  .ps-sheet { position: relative; width: 150px; height: 212px; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.18); color: #555; overflow: hidden; }
+  .ps-body { position: absolute; inset: var(--pad); top: calc(var(--pad) + 6px); bottom: calc(var(--pad) + 6px); overflow: hidden; }
+  .ps-body i { position: absolute; left: 0; height: 1.6px; background: #c9ccd2; border-radius: 1px; }
+  .ps-head, .ps-foot { position: absolute; left: var(--pad); right: var(--pad); font-size: 6.5px; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ps-head { top: max(2px, calc(var(--pad) / 2 - 3px)); text-align: center; }
+  .ps-foot { bottom: max(2px, calc(var(--pad) / 2 - 3px)); display: flex; justify-content: space-between; gap: 6px; }
+  .ps-foot.c { justify-content: center; }
+  .ps-foot span:first-child { overflow: hidden; text-overflow: ellipsis; }
+  @media (max-width: 560px) { .ps { grid-template-columns: 1fr; } .ps-preview { display: none; } }
+  /* 이미지 크기조절: 편집 중 이미지를 누르면 테두리·모서리 손잡이·크기 막대가 뜬다 (화면 전용, 저장되지 않음) */
+  .img-sel { position: fixed; z-index: 55; pointer-events: none; border: 2px solid var(--accent); border-radius: 2px; }
+  .img-sel[hidden] { display: none; }
+  .img-sel .h {
+    position: absolute; width: 12px; height: 12px; background: #fff; border: 2px solid var(--accent); border-radius: 50%;
+    pointer-events: auto; touch-action: none;
+  }
+  .img-sel .h.nw { left: -7px; top: -7px; cursor: nwse-resize; }
+  .img-sel .h.ne { right: -7px; top: -7px; cursor: nesw-resize; }
+  .img-sel .h.sw { left: -7px; bottom: -7px; cursor: nesw-resize; }
+  .img-sel .h.se { right: -7px; bottom: -7px; cursor: nwse-resize; }
+  .img-bar {
+    position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(100% + 8px); pointer-events: auto;
+    display: flex; align-items: center; gap: 2px; padding: 3px; white-space: nowrap;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 7px; box-shadow: var(--shadow);
+  }
+  .img-sel.below .img-bar { bottom: auto; top: calc(100% + 8px); }
+  .img-bar button { height: 26px; padding: 0 8px; border: 0; border-radius: 5px; background: none; color: var(--text); font: 12px var(--font); }
+  .img-bar button:hover { background: var(--hover); }
+  .img-bar button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .img-bar .pct { min-width: 42px; text-align: center; font: 600 12px var(--font); color: var(--muted); }
+  .img-bar .sep { width: 1px; height: 16px; background: var(--border); margin: 0 2px; }
+  body.img-resizing, body.img-resizing * { cursor: nwse-resize !important; user-select: none !important; }
   .sw { width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgba(0,0,0,.15); padding: 0; }
   .sw:hover { transform: scale(1.12); }
   .sw.none { background: linear-gradient(135deg, #fff 45%, #d0342c 45% 55%, #fff 55%) !important; }
@@ -255,6 +327,16 @@
     font: 8pt var(--font); color: #8a9099; border-top: .5pt solid #e3e5e8; padding-top: 2mm;
   }
   .sheet-foot span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sheet-foot span:last-child { flex: 0 0 auto; }
+  /* 머리글: 위쪽 여백 안에 가운데 정렬 (본문 높이에는 영향 없음) */
+  .sheet-head {
+    position: absolute; left: var(--m); right: var(--m); top: max(2mm, calc(var(--m) / 2 - 2mm)); text-align: center;
+    font: 8pt var(--font); color: #8a9099; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none;
+  }
+  .paper-flow table:has(> colgroup) { table-layout: fixed; }
+  /* 표 열 너비 조절: 칸 오른쪽 경계에 마우스를 올리면 */
+  body.col-resizing, body.col-resizing * { cursor: col-resize !important; user-select: none !important; }
+  .ed-body.col-hover { cursor: col-resize; }
 
   .edit-paper { min-height: 297mm; padding: var(--m); caret-color: #1d1f23; }
   .edit-paper .doc-title { outline: none; }
@@ -322,7 +404,7 @@
   .toast {
     position: fixed; bottom: 24px; left: 50%; transform: translate(-50%, 16px); opacity: 0;
     background: var(--text); color: var(--surface); padding: 10px 16px; border-radius: var(--radius);
-    transition: opacity .2s, transform .2s; pointer-events: none; font-size: 13px; z-index: 100;
+    transition: opacity .2s, transform .2s; pointer-events: none; font-size: 13px; z-index: 210;
     box-shadow: var(--shadow); max-width: calc(100vw - 32px);
   }
   .toast.show { opacity: 1; transform: translate(-50%, 0); }
@@ -345,9 +427,96 @@
   .auth-btn { height: 40px; justify-content: center; font-size: 14px; }
   .auth-link { border: 0; background: none; color: var(--muted); font-size: 12.5px; padding: 4px; align-self: center; }
   .auth-link:hover { color: var(--text); text-decoration: underline; }
+  .auth-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .auth-row .auth-link { align-self: auto; padding: 4px 0; }
+  .auth-ok { margin: 0; font-size: 13px; color: var(--text); background: var(--accent-soft); border-radius: 8px; padding: 10px 12px; line-height: 1.6; }
   .auth-card.shake { animation: shake .3s; }
   @keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
   @media (prefers-reduced-motion: reduce) { .auth-card.shake { animation: none; } }
+
+  /* 공용 창 (프로필 이미지, 버전 기록, 공유, 쪽 설정) */
+  .modal-wrap { position: fixed; inset: 0; z-index: 190; background: rgba(15, 16, 18, .45); display: grid; place-items: center; padding: 16px; }
+  .modal {
+    width: min(var(--mw, 440px), 100%); max-height: calc(100dvh - 32px); display: flex; flex-direction: column;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden;
+  }
+  .modal-head { display: flex; align-items: center; gap: 8px; padding: 14px 16px 10px; }
+  .modal-head h2 { flex: 1; margin: 0; font-size: 16px; }
+  .modal-body { padding: 4px 16px 16px; overflow: auto; min-height: 0; }
+  .modal-foot { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--border); }
+  .modal-foot .hint { flex: 1; font-size: 12px; color: var(--muted); }
+  .btn:disabled { opacity: .45; cursor: default; pointer-events: none; }
+  .modal p.lead { margin: 0 0 12px; font-size: 13px; color: var(--muted); line-height: 1.6; }
+  .form-row { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; font-size: 13px; font-weight: 600; }
+  .form-row .field, .form-row select { font-weight: 400; height: 36px; }
+  .form-row small { font-weight: 400; color: var(--muted); }
+
+  /* 프로필 이미지 창 */
+  .drop-zone {
+    display: grid; place-items: center; gap: 8px; text-align: center; padding: 36px 16px; border: 2px dashed var(--border);
+    border-radius: 10px; color: var(--muted); font-size: 13px; cursor: pointer; transition: border-color .15s, background .15s;
+  }
+  .drop-zone:hover, .drop-zone.over { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
+  .drop-zone strong { color: var(--text); font-size: 14px; }
+  .drop-zone svg { width: 34px; height: 34px; color: var(--accent); }
+  .crop-wrap { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; justify-content: center; }
+  .crop-stage { position: relative; width: 260px; height: 260px; border-radius: 8px; overflow: hidden; background: #111; touch-action: none; cursor: grab; flex: 0 0 auto; }
+  .crop-stage.grabbing { cursor: grabbing; }
+  .crop-stage canvas { display: block; width: 260px; height: 260px; }
+  .crop-mask { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at center, transparent 129px, rgba(0,0,0,.55) 130px); }
+  .crop-mask::after { content: ''; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 2px rgba(255,255,255,.85); }
+  .crop-side { display: flex; flex-direction: column; gap: 14px; min-width: 170px; flex: 1; }
+  .crop-previews { display: flex; align-items: flex-end; gap: 12px; }
+  .crop-previews canvas { border-radius: 50%; background: var(--bg); border: 1px solid var(--border); }
+  .crop-ctl { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+  .crop-ctl input[type=range] { flex: 1; accent-color: var(--accent); }
+  .crop-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+
+  /* 버전 기록 창 */
+  .hist { display: grid; grid-template-columns: 260px 1fr; gap: 0; min-height: 0; height: min(70dvh, 720px); }
+  .hist-list { border-right: 1px solid var(--border); overflow: auto; padding: 6px; }
+  .hist-item { display: block; width: 100%; text-align: left; border: 2px solid transparent; background: none; border-radius: 6px; padding: 7px 9px; margin-bottom: 2px; color: var(--text); }
+  .hist-item:hover { background: var(--hover); }
+  .hist-item.active { border-color: var(--accent); background: var(--accent-soft); }
+  .hist-item b { display: block; font-size: 13px; }
+  .hist-item span { display: block; font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .modal-body:has(> .hist) { padding: 0; border-top: 1px solid var(--border); }
+  .hist-view { overflow: auto; background: var(--desk); padding: 16px; min-width: 0; }
+  .hist-view .sheets { margin: 0 auto; }
+  .hist-empty { padding: 24px; color: var(--muted); font-size: 13px; text-align: center; }
+  @media (max-width: 760px) { .hist { grid-template-columns: 1fr; grid-template-rows: 180px 1fr; } .hist-list { border-right: 0; border-bottom: 1px solid var(--border); } }
+
+  /* 공유 창 */
+  .share-link { display: flex; gap: 6px; }
+  .share-link .field { flex: 1; height: 36px; font: 12.5px var(--mono); }
+
+  /* 휴지통 */
+  .trash { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(280px, 380px) 1fr; }
+  .trash-list { overflow: auto; background: var(--surface); border-right: 1px solid var(--border); padding: 8px; }
+  .trash-item { display: flex; align-items: center; gap: 6px; padding: 8px 8px; border-radius: var(--radius); border: 2px solid transparent; cursor: pointer; }
+  .trash-item:hover { background: var(--hover); }
+  .trash-item.active { border-color: var(--accent); background: var(--accent-soft); }
+  .trash-item .tt { flex: 1; min-width: 0; }
+  .trash-item .tt b { display: block; font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .trash-item .tt span { display: block; font-size: 11.5px; color: var(--muted); }
+  .trash-note { padding: 10px 12px; font-size: 12.5px; color: var(--muted); line-height: 1.6; }
+  .side-trash {
+    display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 10px; margin-bottom: 4px; border: 0; border-radius: 6px;
+    background: none; color: var(--muted); font-size: 13px; text-align: left;
+  }
+  .side-trash:hover, .side-trash.active { background: var(--hover); color: var(--text); }
+  .side-trash .cnt { margin-left: auto; font-size: 11.5px; }
+  @media (max-width: 760px) { .trash { grid-template-columns: 1fr; grid-template-rows: auto 1fr; } .trash-list { border-right: 0; border-bottom: 1px solid var(--border); max-height: 45dvh; } }
+
+  /* 공유 링크로 연 화면 (읽기 전용) */
+  .share-page { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--bg); z-index: 120; }
+  .share-page .toolbar .tb-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .share-msg { margin: auto; text-align: center; color: var(--muted); padding: 24px; }
+  body.share-mode .app, body.share-mode .auth { display: none !important; }
+
+  /* 토스트 안 버튼 (되돌리기) */
+  .toast button { margin-left: 12px; border: 0; background: none; color: inherit; font-weight: 700; text-decoration: underline; padding: 0; }
+  .toast.has-action { pointer-events: auto; }
 
   /* 확인 · 입력 창 (브라우저 기본 창 대신) */
   .dlg-wrap { position: fixed; inset: 0; z-index: 200; background: rgba(15, 16, 18, .4); display: grid; place-items: center; padding: 16px; }
@@ -397,6 +566,7 @@
   }
   @media (max-width: 560px) {
     .btn-label, .status .st-txt { display: none; }
+    .toolbar.editing [data-act="print"] { display: none; } /* 휴대폰 편집 화면은 자리가 좁아서 출력은 보기 화면에서 */
     .help-inner { padding: 20px 16px 56px; }
     .seg button { padding: 3px 8px; }
   }
@@ -414,6 +584,10 @@
     .sheet { margin-bottom: 16px; }
     .sheets.edit-wrap { width: auto; }
     .edit-paper { width: auto; min-height: 60vh; padding: 20px 16px; }
+    .edit-paper .sheet-head { left: 16px; right: 16px; top: 8px; } /* 좁은 화면의 편집 용지는 여백이 작아서 머리글을 맨 위 한 줄로 */
+    .edit-paper:has(> .sheet-head:not([hidden])) { padding-top: 30px; }
+    .fmtbar { flex-wrap: nowrap; scrollbar-width: thin; }
+    .fmtbar::-webkit-scrollbar { display: block; height: 4px; }
     .markers { display: none; }
   }
 
@@ -447,6 +621,10 @@
     </div>
     <nav class="note-list" id="noteList" aria-label="notes 목록"></nav>
     <div class="side-foot">
+      <button class="side-trash" id="trashBtn" title="휴지통 (지운 notes는 30일 동안 보관)">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>
+        휴지통<span class="cnt"></span>
+      </button>
       <button class="acct" id="acctBtn" aria-haspopup="menu" aria-expanded="false">
         <span class="avatar" id="acctAvatar"></span>
         <span class="acct-text"><span class="acct-name" id="acctName"></span><span class="acct-sub" id="acctSub"></span></span>
@@ -465,25 +643,42 @@
   <form class="auth-card" id="authForm" novalidate>
     <h1 id="authTitle">로그인</h1>
     <p class="auth-sub" id="authSub"></p>
-    <label class="auth-label">아이디
+    <label class="auth-label" id="authUserWrap"><span id="authUserLbl">아이디</span>
       <input class="field" id="authUser" name="username" autocomplete="username" maxlength="20" autocapitalize="off" spellcheck="false">
     </label>
     <label class="auth-label" id="authEmailWrap" hidden>이메일
       <input class="field" id="authEmail" name="email" type="email" autocomplete="email" maxlength="254" spellcheck="false">
     </label>
-    <label class="auth-label">비밀번호
+    <label class="auth-label" id="authPwWrap"><span id="authPwLbl">비밀번호</span>
       <input class="field" id="authPw" name="password" type="password" autocomplete="current-password">
     </label>
     <label class="auth-label" id="authPw2Wrap" hidden>비밀번호 확인
       <input class="field" id="authPw2" type="password" autocomplete="new-password">
     </label>
-    <label class="auth-check"><input type="checkbox" id="authRemember" checked> 자동 로그인</label>
+    <div class="auth-row" id="authRememberWrap">
+      <label class="auth-check"><input type="checkbox" id="authRemember" checked> 자동 로그인</label>
+      <button class="auth-link" type="button" id="authForgot" hidden>비밀번호를 잊으셨나요?</button>
+    </div>
     <p class="auth-err" id="authErr" role="alert"></p>
     <button class="btn primary auth-btn" type="submit" id="authBtn">로그인</button>
     <button class="auth-link" type="button" id="authSwitch">계정이 없으신가요? 가입하기</button>
   </form>
 </div>
 <div class="pop" id="pop" hidden></div>
+<div class="img-sel" id="imgSel" hidden>
+  <div class="img-bar" id="imgBar">
+    <span class="pct" id="imgPct"></span><span class="sep"></span>
+    <button type="button" data-imgw="25">25%</button>
+    <button type="button" data-imgw="50">50%</button>
+    <button type="button" data-imgw="75">75%</button>
+    <button type="button" data-imgw="100">100%</button>
+    <button type="button" data-imgw="0" title="원래 크기 (용지 너비를 넘으면 너비에 맞춤)">원래 크기</button>
+    <span class="sep"></span>
+    <button type="button" data-imgw="del" title="이미지 삭제 (Delete)">삭제</button>
+  </div>
+  <span class="h nw" data-dir="-1"></span><span class="h ne" data-dir="1"></span>
+  <span class="h sw" data-dir="-1"></span><span class="h se" data-dir="1"></span>
+</div>
 <div class="menu" id="acctMenu" role="menu" hidden></div>
 <div class="menu" id="ctxMenu" role="menu" hidden></div>
 <div class="dlg-wrap" id="dlg" hidden>
@@ -496,6 +691,17 @@
     </div>
   </div>
 </div>
+<div class="modal-wrap" id="modal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-head">
+      <h2 id="modalTitle"></h2>
+      <button class="icon-btn" type="button" data-modal-close aria-label="닫기" title="닫기 (Esc)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-foot" id="modalFoot"></div>
+  </div>
+</div>
+<div class="share-page" id="sharePage" hidden></div>
 <input type="file" id="imgFile" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
 <div id="metrics" aria-hidden="true">
   <div id="measure" class="paper-flow"></div>
@@ -513,7 +719,12 @@
   const mobile = () => matchMedia('(max-width: 760px)').matches;
 
   let notes = [];
+  let trash = [];  // 휴지통에 넣은 notes (deletedAt 있음). 30일 뒤 완전히 지운다
   let groups = []; // [{ id, name, collapsed }]
+  // 서버가 켜 둔 기능 (/api/config): passwordReset=비밀번호 찾기 메일, images=R2 이미지 저장소
+  let config = { passwordReset: false, images: false };
+  const TRASH_DAYS = 30;
+  const DAY_MS = 24 * 60 * 60 * 1000;
   const GROUPS_KEY = 'knotes.groups';
   const SIDE_KEY = 'knotes.sideWidth';
   let toastTimer, previewTimer, printTitle = null, savedTitle = document.title, savedRange = null;
@@ -522,7 +733,8 @@
   const ORDER_KEY = 'knotes.ordered';
   // mode: 'rich'(서식 편집) | 'md'(마크다운 편집). edit: 편집 중인 내용, md: 마크다운으로 넘어갈 때의 원본(변경 없으면 그대로 되돌리기 위함)
   // view: 'empty'(선택 없음) | 'note'(문서) | 'help'(사용법)
-  const state = { view: 'empty', q: '', selectedId: null, editing: false, isNew: false, mode: 'rich', tab: 'write', edit: null, md: null };
+  // trashSel: 휴지통 화면에서 내용을 보고 있는 note id
+  const state = { view: 'empty', q: '', selectedId: null, editing: false, isNew: false, mode: 'rich', tab: 'write', edit: null, md: null, trashSel: null };
   try { if (localStorage.getItem(MODE_KEY) === 'md') state.mode = 'md'; } catch (e) {}
 
   const TEXT_COLORS = ['#1d1f23', '#6a7079', '#d0342c', '#e5700d', '#1f8a3b', '#0051c3', '#7b3fc4'];
@@ -541,7 +753,7 @@
   /* ---------- HTML sanitizer ---------- */
   const DROP = /^(SCRIPT|STYLE|IFRAME|OBJECT|EMBED|LINK|META|TITLE|NOSCRIPT|TEMPLATE|SVG|MATH|FORM|INPUT|BUTTON|SELECT|TEXTAREA|CANVAS|VIDEO|AUDIO|HEAD)$/;
   const BLOCK = /^(P|H2|H3|H4|UL|OL|BLOCKQUOTE|PRE|HR|TABLE|DIV)$/;
-  const KEEP = /^(P|BR|H2|H3|H4|STRONG|EM|U|S|SPAN|A|UL|OL|LI|BLOCKQUOTE|PRE|CODE|HR|TABLE|THEAD|TBODY|TR|TH|TD|IMG|SUB|SUP)$/;
+  const KEEP = /^(P|BR|H2|H3|H4|STRONG|EM|U|S|SPAN|A|UL|OL|LI|BLOCKQUOTE|PRE|CODE|HR|TABLE|COLGROUP|COL|THEAD|TBODY|TR|TH|TD|IMG|SUB|SUP)$/;
   const MAP = { H1: 'H2', H5: 'H4', H6: 'H4', B: 'STRONG', I: 'EM', STRIKE: 'S', DEL: 'S', INS: 'U', FONT: 'SPAN', MARK: 'SPAN' };
   const nums = (v) => (v.match(/[\d.]+/g) || []).map(Number);
 
@@ -587,7 +799,8 @@
     }
     if (tag === 'IMG') {
       src = (node.getAttribute('src') || '').trim();
-      if (!/^(data:image\/(png|jpe?g|gif|webp);base64,|https?:\/\/)/i.test(src)) return;
+      // data: 이미지(예전 방식), R2에 올린 이미지(/img/<id>), 외부 https 이미지만
+      if (!/^(data:image\/(png|jpe?g|gif|webp);base64,|https?:\/\/|\/img\/[A-Za-z0-9_-]{20,40}$)/i.test(src)) return;
     }
 
     const el = document.createElement(tag);
@@ -597,8 +810,19 @@
       el.setAttribute('alt', node.getAttribute('alt') || '');
       const w = parseInt(node.getAttribute('width'), 10), h = parseInt(node.getAttribute('height'), 10);
       if (w > 0 && h > 0 && w < 10000 && h < 10000) { el.setAttribute('width', w); el.setAttribute('height', h); }
+      const pct = imgWidthPct(node); // 크기조절로 정한 너비(본문 너비 대비 %)
+      if (pct) el.style.width = pct + '%';
     }
     if (tag === 'OL') { const s = parseInt(node.getAttribute('start'), 10); if (s > 1) el.setAttribute('start', s); }
+    // 표 열 너비: <colgroup>은 표 바로 아래에서만, <col>은 width:N%만 남긴다
+    if (tag === 'COLGROUP' && dst.tagName !== 'TABLE') return;
+    if (tag === 'COL') {
+      if (dst.tagName !== 'COLGROUP') return;
+      const m = /^(\d{1,3}(?:\.\d+)?)%$/.exec(node.style.width || '');
+      if (m && +m[1] >= 2 && +m[1] <= 98) el.style.width = (Math.round(+m[1] * 10) / 10) + '%';
+      dst.appendChild(el);
+      return;
+    }
     if (tag === 'UL' && node.classList.contains('checklist')) el.className = 'checklist';
     if (tag === 'LI' && node.getAttribute('data-checked') === 'true') el.setAttribute('data-checked', 'true');
     if (tag === 'TD' || tag === 'TH') {
@@ -630,6 +854,7 @@
       dst.appendChild(top);
       return;
     }
+    if (tag === 'COLGROUP') { for (const c of node.children) if (c.tagName === 'COL') cleanNode(c, el, false); dst.appendChild(el); return; }
     if (!/^(IMG|HR|BR)$/.test(tag)) cleanChildren(node, el, tag === 'PRE');
     dst.appendChild(el);
   }
@@ -643,6 +868,13 @@
       if (!p) { p = document.createElement('p'); root.insertBefore(p, n); }
       p.appendChild(n);
     }
+  }
+  // 이미지 너비는 '본문 너비 대비 %'로만 저장한다 → 여백을 바꿔도 비율이 유지되고 화면·쪽 나눔·출력이 같다
+  function imgWidthPct(img) {
+    const m = /^(\d{1,3}(?:\.\d+)?)%$/.exec((img.style && img.style.width) || '');
+    if (!m) return 0;
+    const v = Math.round(parseFloat(m[1]));
+    return v >= 5 && v <= 100 ? v : 0;
   }
   function sanitizeHtml(html, wrap = true) {
     const tpl = document.createElement('template');
@@ -784,7 +1016,12 @@
         case 'S': s += wrapMd('~~', inner()); break;
         case 'CODE': s += '`' + ch.textContent.replace(/`/g, '') + '`'; break;
         case 'A': s += `[${inner()}](${(ch.getAttribute('href') || '').replace(/\)/g, '%29').replace(/\s/g, '%20')})`; break;
-        case 'IMG': s += `![${escText(ch.getAttribute('alt') || '')}](${ch.getAttribute('src')})`; break;
+        case 'IMG': { // 크기를 바꾼 이미지는 마크다운에 너비 표기가 없으므로 HTML 태그로 남긴다
+          const pct = imgWidthPct(ch);
+          s += pct ? `<img src="${escMd(ch.getAttribute('src'))}" alt="${escMd(ch.getAttribute('alt') || '')}" style="width:${pct}%">`
+            : `![${escText(ch.getAttribute('alt') || '')}](${ch.getAttribute('src')})`;
+          break;
+        }
         case 'U': case 'SUB': case 'SUP': { const n = t.toLowerCase(); s += `<${n}>${inner()}</${n}>`; break; }
         case 'SPAN': { const st = ch.getAttribute('style'); s += st ? `<span style="${escMd(st)}">${inner()}</span>` : inner(); break; }
         case 'UL': case 'OL': break; // 목록 항목 안의 하위 목록은 listMd에서 처리
@@ -837,7 +1074,7 @@
       case 'BLOCKQUOTE': return inlineMd(el, '\n').split('\n').map((l) => '> ' + l).join('\n');
       case 'PRE': return '```\n' + el.textContent.replace(/\n$/, '') + '\n```';
       case 'HR': return '---';
-      case 'TABLE': return tableMd(el);
+      case 'TABLE': return el.querySelector('colgroup') ? el.outerHTML : tableMd(el); // 열 너비는 마크다운에 없어서 HTML로 둔다
       default: return el.outerHTML;
     }
   }
@@ -852,6 +1089,8 @@
 
   /* ---------- Storage ---------- */
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const PAGE_NUMS = ['total', 'plain', 'dash', 'none']; // 쪽 번호: "1 / 3", "1", "- 1 -", 없음
+  const oneLine = (v) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, 100);
 
   function sanitizeNote(x) {
     if (!x || typeof x !== 'object') return null;
@@ -866,8 +1105,12 @@
       groupId: x.groupId ? String(x.groupId) : null,
       margin: ['normal', 'narrow', 'tight'].includes(x.margin) ? x.margin : 'normal', // A4 여백
       lineHeight: Math.min(2, Math.max(1, Number(x.lineHeight) || 1.7)),               // 줄 간격
+      header: oneLine(x.header),                                                        // 머리글 ('' = 없음)
+      footer: x.footer === null || x.footer === undefined ? null : oneLine(x.footer),   // 바닥글 (null = 자동: 문서 제목, '' = 없음)
+      pageNum: PAGE_NUMS.includes(x.pageNum) ? x.pageNum : 'total',                     // 쪽 번호 모양
       createdAt: Number(x.createdAt) || now,
       updatedAt: Number(x.updatedAt) || Number(x.createdAt) || now,
+      deletedAt: Number(x.deletedAt) > 0 ? Number(x.deletedAt) : null,                  // 휴지통에 넣은 시각
     };
     return n.title || n.html ? n : null;
   }
@@ -888,7 +1131,7 @@
   // 없는 그룹을 가리키는 note는 그룹 없음으로
   function fixGroupRefs() {
     const ids = new Set(groups.map((g) => g.id));
-    notes.forEach((n) => { if (n.groupId && !ids.has(n.groupId)) n.groupId = null; });
+    [...notes, ...trash].forEach((n) => { if (n.groupId && !ids.has(n.groupId)) n.groupId = null; });
   }
   /* ---------- 서버 통신 ---------- */
   // 같은 주소의 /api/* 로 요청. 실패하면 { status, message } 또는 { offline: true }를 던진다
@@ -926,14 +1169,20 @@
     PASSWORD_TOO_LONG: '비밀번호가 너무 깁니다.',
     INVALID_PASSWORD: '현재 비밀번호가 맞지 않습니다.',
     TOO_MANY: '시도가 너무 많습니다. 잠시 뒤 다시 시도하세요.',
+    INVALID_TOKEN: '링크가 만료되었거나 이미 쓴 링크입니다. 비밀번호 찾기를 다시 해 주세요.',
   };
   // Better Auth 사용자 → 화면에서 쓰는 형태
   const toUser = (u) => ({ id: u.id, username: u.displayUsername || u.username || '', displayName: u.name || u.displayUsername || u.username || '', image: u.image || null });
 
   /* 저장 = 서버로 동기화. 마지막으로 서버에 보낸 상태와 비교해서 바뀐 것만 보낸다 */
-  const sync = { notes: new Map(), order: '[]', groups: '[]', timer: null, busy: false, again: false, error: null, retry: null };
-  const noteKey = (n) => JSON.stringify([n.title, n.html, n.layout, n.pinned, n.groupId, n.createdAt, n.updatedAt, n.margin, n.lineHeight]);
-  const syncable = () => notes.filter((n) => !(state.isNew && n.id === state.selectedId)); // 아직 한 번도 저장 안 한 새 문서는 빼고
+  // snapshot: 다음 저장 때 "덮어쓰기 전 내용을 반드시 버전 기록에 남겨 달라"고 서버에 알릴 note id (버전 되돌리기)
+  // offline: 마지막 저장 실패가 인터넷 연결 문제였는지 (화면에 "오프라인"으로 표시)
+  const sync = { notes: new Map(), order: '[]', groups: '[]', timer: null, busy: false, again: false, error: null, retry: null, snapshot: new Set(), offline: false };
+  const noteKey = (n) => JSON.stringify([n.title, n.html, n.layout, n.pinned, n.groupId, n.createdAt, n.updatedAt, n.margin, n.lineHeight, n.header, n.footer, n.pageNum, n.deletedAt]);
+  // 서버에 저장할 notes = 목록의 notes(아직 한 번도 저장 안 한 새 문서는 빼고) + 휴지통
+  const syncable = () => [...notes.filter((n) => !(state.isNew && n.id === state.selectedId)), ...trash];
+  const NOTE_FIELDS = ['id', 'title', 'html', 'layout', 'pinned', 'groupId', 'createdAt', 'updatedAt', 'deletedAt', 'margin', 'lineHeight', 'header', 'footer', 'pageNum'];
+  const pick = (n, keys) => Object.fromEntries(keys.map((k) => [k, n[k]]));
   function markSynced() { // 지금 화면 상태를 "서버와 같음"으로 기록
     sync.notes = new Map(syncable().map((n) => [n.id, noteKey(n)]));
     sync.order = JSON.stringify(syncable().map((n) => n.id));
@@ -945,6 +1194,7 @@
     sync.timer = setTimeout(() => { sync.timer = null; doSync(); }, 300);
     updateAccount();
     updateStatus();
+    saveLocalSoon();
   }
   async function doSync() {
     if (!currentUser) return;
@@ -956,8 +1206,9 @@
     const deletes = [...sync.notes.keys()].filter((id) => !ids.has(id));
     const order = JSON.stringify(list.map((n) => n.id));
     const groupsJson = JSON.stringify(groups);
+    const snaps = new Set(sync.snapshot);
     const payload = {
-      upserts: upserts.map(({ id, title, html, layout, pinned, groupId, createdAt, updatedAt, margin, lineHeight }) => ({ id, title, html, layout, pinned, groupId, createdAt, updatedAt, margin, lineHeight })),
+      upserts: upserts.map((n) => ({ ...pick(n, NOTE_FIELDS), ...(snaps.has(n.id) ? { snapshot: true } : {}) })),
       deletes,
       order: order !== sync.order ? JSON.parse(order) : null,
       groups: groupsJson !== sync.groups ? groups : null,
@@ -968,19 +1219,138 @@
       await api('POST', '/api/sync', payload);
       upserts.forEach((n) => sync.notes.set(n.id, noteKey(n)));
       deletes.forEach((id) => sync.notes.delete(id));
+      snaps.forEach((id) => sync.snapshot.delete(id));
       sync.order = order; sync.groups = groupsJson;
-      sync.error = null;
+      sync.error = null; sync.offline = false;
     } catch (e) {
       sync.error = e.message || '저장하지 못했습니다.';
+      sync.offline = !!e.offline;
       if (e.status === 401) { sync.busy = false; sessionExpired(); return; }
       if (e.status === 413 || e.status === 400) toast(sync.error);
-      else sync.retry = setTimeout(doSync, 5000); // 연결 문제는 5초 뒤 다시 시도
+      else sync.retry = setTimeout(doSync, e.offline ? 15000 : 5000); // 연결 문제는 잠시 뒤 다시 시도 (연결되면 바로: online 이벤트)
     } finally {
       sync.busy = false;
       updateStatus();
+      saveLocalSoon(); // 이 기기에도 저장 (오프라인 대비)
     }
     if (sync.again) { sync.again = false; doSync(); }
   }
+
+  /* ---------- 이 기기에 저장 (오프라인 편집) ----------
+     로그인한 사람의 notes를 이 브라우저(IndexedDB)에도 저장해 둔다.
+     - 인터넷이 끊겨도 계속 쓰고 저장할 수 있다 → 연결되면 바뀐 것만 계정에 저장한다
+     - 인터넷 없이 앱을 열면 이 저장본으로 연다 (화면 파일은 sw.js가 캐시해 둔다)
+     - 오프라인에서 고친 뒤 창을 닫았다면, 다음에 온라인으로 열 때 서버 내용과 합친다 (더 나중에 고친 쪽이 이긴다)
+     - 로그아웃하면 지운다 */
+  const LAST_USER_ID_KEY = 'knotes.lastUserId';
+  let idbPromise = null;
+  function idb() {
+    if (!idbPromise) idbPromise = new Promise((res, rej) => {
+      if (!window.indexedDB) { rej(new Error('IndexedDB 없음')); return; }
+      const r = indexedDB.open('knotes', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('kv');
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    });
+    return idbPromise;
+  }
+  async function idbRun(mode, fn) {
+    const db = await idb();
+    return new Promise((res, rej) => {
+      const tx = db.transaction('kv', mode);
+      const req = fn(tx.objectStore('kv'));
+      tx.oncomplete = () => res(req && req.result);
+      tx.onerror = tx.onabort = () => rej(tx.error);
+    });
+  }
+  const idbGet = (k) => idbRun('readonly', (s) => s.get(k)).catch(() => null);
+  const idbSet = (k, v) => idbRun('readwrite', (s) => s.put(v, k)).catch(() => {});
+  const idbDel = (k) => idbRun('readwrite', (s) => s.delete(k)).catch(() => {});
+
+  let localTimer = null;
+  function saveLocalSoon() {
+    if (!currentUser) return;
+    clearTimeout(localTimer);
+    localTimer = setTimeout(saveLocal, 500);
+  }
+  function saveLocal() {
+    clearTimeout(localTimer); localTimer = null;
+    if (!currentUser) return;
+    const snap = {
+      v: 1, savedAt: Date.now(), user: currentUser,
+      notes: notes.filter((n) => !(state.isNew && n.id === state.selectedId)), trash, groups,
+      synced: { notes: [...sync.notes], order: sync.order, groups: sync.groups }, // 마지막으로 서버와 같았던 상태
+    };
+    try { localStorage.setItem(LAST_USER_ID_KEY, currentUser.id); } catch (e) {}
+    return idbSet('u:' + currentUser.id, snap);
+  }
+  async function clearLocalCopy(userId) {
+    clearTimeout(localTimer); localTimer = null;
+    if (userId) await idbDel('u:' + userId);
+    try { localStorage.removeItem(LAST_USER_ID_KEY); } catch (e) {}
+    try { if (window.caches) await caches.delete('knotes-img'); } catch (e) {} // 본문 이미지 캐시
+  }
+  const readSnap = (n) => (Array.isArray(n) ? n.map(sanitizeNote).filter(Boolean) : []);
+
+  // 서버에 연결할 수 없을 때: 이 기기의 저장본으로 연다
+  async function bootOffline(message) {
+    let id = null;
+    try { id = localStorage.getItem(LAST_USER_ID_KEY); } catch (e) {}
+    const snap = id && (await idbGet('u:' + id));
+    if (!snap || !snap.user) { showAuth('login', message); return; }
+    currentUser = snap.user;
+    notes = readSnap(snap.notes);
+    trash = readSnap(snap.trash).sort((a, b) => b.deletedAt - a.deletedAt);
+    groups = (snap.groups || []).map(sanitizeGroup).filter(Boolean);
+    fixGroupRefs();
+    resetSync();
+    const s = snap.synced || {};
+    sync.notes = new Map(Array.isArray(s.notes) ? s.notes : []);
+    sync.order = typeof s.order === 'string' ? s.order : '[]';
+    sync.groups = typeof s.groups === 'string' ? s.groups : '[]';
+    sync.error = '오프라인'; sync.offline = true;
+    const last = [...notes].sort((a, b) => b.updatedAt - a.updatedAt)[0];
+    Object.assign(state, { view: last ? 'note' : 'empty', selectedId: last ? last.id : null, editing: false, isNew: false, edit: null, md: null, q: '' });
+    enterApp();
+    toast('오프라인입니다. 이 기기에 저장된 notes로 열었습니다. 연결되면 자동으로 저장합니다.');
+    sync.retry = setTimeout(doSync, 15000);
+  }
+
+  // 온라인으로 열었는데 이 기기에 아직 계정에 저장 못 한 변경이 남아 있으면 합친다. 합친 게 있으면 true
+  async function mergeOffline(userId) {
+    const snap = await idbGet('u:' + userId);
+    if (!snap || !snap.synced) return false;
+    const synced = new Map(Array.isArray(snap.synced.notes) ? snap.synced.notes : []);
+    const local = [...readSnap(snap.notes), ...readSnap(snap.trash)];
+    const server = new Map([...notes, ...trash].map((n) => [n.id, n]));
+    let changed = 0;
+    const put = (n) => {
+      notes = notes.filter((x) => x.id !== n.id); trash = trash.filter((x) => x.id !== n.id);
+      if (n.deletedAt) trash.unshift(n); else notes.unshift(n);
+      changed++;
+    };
+    for (const n of local) {
+      if (synced.get(n.id) === noteKey(n)) continue;              // 이 기기에서 안 바뀜
+      const s = server.get(n.id);
+      if (!s) { if (!synced.has(n.id)) put(n); continue; }        // 새로 만든 것만 추가 (서버에서 지운 것은 그대로 둔다)
+      if (n.updatedAt >= s.updatedAt || (n.deletedAt || 0) > (s.deletedAt || 0)) put(n);
+    }
+    const localIds = new Set(local.map((n) => n.id));
+    for (const [id, key] of synced) {                              // 이 기기에서 완전히 지운 것: 서버에서 그 뒤로 안 바뀌었으면 지운다
+      const s = server.get(id);
+      if (!localIds.has(id) && s && noteKey(s) === key) { notes = notes.filter((x) => x !== s); trash = trash.filter((x) => x !== s); changed++; }
+    }
+    if (typeof snap.synced.groups === 'string' && JSON.stringify(snap.groups || []) !== snap.synced.groups) {
+      const local = (snap.groups || []).map(sanitizeGroup).filter(Boolean);
+      const ids = new Set(local.map((g) => g.id));
+      groups = [...local, ...groups.filter((g) => !ids.has(g.id))];
+      changed++;
+    }
+    if (changed) { trash.sort((a, b) => b.deletedAt - a.deletedAt); fixGroupRefs(); }
+    return changed > 0;
+  }
+  window.addEventListener('online', () => { if (currentUser && (sync.error || sync.offline)) doSync(); });
+  window.addEventListener('pagehide', () => { if (currentUser) saveLocal(); });
 
   /* ---------- 계정 ---------- */
   let currentUser = null; // { id, username, displayName }
@@ -1002,7 +1372,9 @@
     const name = currentUser.displayName || currentUser.username;
     fillAvatar($('#acctAvatar'));
     $('#acctName').textContent = name;
-    $('#acctSub').textContent = `@${currentUser.username} · notes ${syncable().length}개`;
+    $('#acctSub').textContent = `@${currentUser.username} · notes ${notes.filter((n) => !(state.isNew && n.id === state.selectedId)).length}개`;
+    const tb = $('#trashBtn');
+    if (tb) { tb.querySelector('.cnt').textContent = trash.length || ''; tb.classList.toggle('active', state.view === 'trash'); }
   }
   const menuIcons = () => ({
     user: svg('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'),
@@ -1026,8 +1398,7 @@
           <span class="acct-sub">@${esc(currentUser.username)} · notes는 계정에 저장됩니다</span></span>
       </div>
       <button class="menu-item" data-acct="rename" role="menuitem">${MI.user}이름 변경</button>
-      <button class="menu-item" data-acct="avatar" role="menuitem">${MI.photo}프로필 이미지 ${currentUser.image ? '변경' : '올리기'}</button>
-      ${currentUser.image ? `<button class="menu-item" data-acct="avatarRemove" role="menuitem">${MI.photoOff}프로필 이미지 삭제</button>` : ''}
+      <button class="menu-item" data-acct="avatar" role="menuitem">${MI.photo}프로필 이미지${currentUser.image ? '<small>변경 · 삭제</small>' : ''}</button>
       <button class="menu-item" data-acct="password" role="menuitem">${MI.key}비밀번호 변경</button>
       <div class="menu-sep"></div>
       <button class="menu-item" data-acct="export" role="menuitem">${MI.down}백업 파일 받기<small>내보내기</small></button>
@@ -1058,16 +1429,7 @@
         toast('이름을 바꿨습니다.');
       } catch (e) { toast(e.message); }
     }
-    if (act === 'avatar') $('#avatarFile').click();
-    if (act === 'avatarRemove') {
-      if (!(await ask({ message: '프로필 이미지를 삭제할까요?', ok: '삭제', danger: true }))) return;
-      try {
-        await api('POST', '/api/auth/update-user', { image: null });
-        currentUser = { ...currentUser, image: null };
-        updateAccount();
-        toast('프로필 이미지를 삭제했습니다.');
-      } catch (e) { toast(e.message); }
-    }
+    if (act === 'avatar') openAvatarDialog();
     if (act === 'password') {
       const cur = await ask({ message: '현재 비밀번호를 입력하세요', input: true, type: 'password' });
       if (cur === null) return;
@@ -1095,7 +1457,8 @@
     if (!el) return;
     let cls = '', txt = '', tip = '';
     const n = current();
-    if (sync.error) { cls = 'err'; txt = '저장 실패'; tip = sync.error + ' 연결이 돌아오면 자동으로 다시 저장합니다.'; }
+    if (sync.error && sync.offline) { cls = 'warn'; txt = '오프라인 · 기기에 저장됨'; tip = '인터넷에 연결되어 있지 않습니다. 이 기기에 저장해 두었다가 연결되면 자동으로 계정에 저장합니다.'; }
+    else if (sync.error) { cls = 'err'; txt = '저장 실패'; tip = sync.error + ' 연결이 돌아오면 자동으로 다시 저장합니다.'; }
     else if (state.editing && state.isNew) { cls = 'warn'; txt = '저장 전'; tip = '아직 저장하지 않은 새 문서입니다 (Ctrl+S).'; }
     else if (state.editing && dirty()) { cls = 'warn'; txt = '변경 사항 있음'; tip = '저장하지 않은 변경이 있습니다 (Ctrl+S).'; }
     else if (sync.busy || sync.timer) { cls = 'warn'; txt = '저장 중…'; tip = '서버에 저장하고 있습니다.'; }
@@ -1130,8 +1493,8 @@
   }
   // 목록·출력 파일 이름에 쓰는 이름. 빈 문서는 제목이 없으니 첫 줄을 쓴다
   const noteName = (n) => n.title || (n.layout === 'blank' ? firstText(n.html) || '빈 문서' : '제목 없음');
-  // 각 장 아래쪽에 찍히는 글자. 빈 문서는 쪽 번호만 남긴다
-  const footLabel = (n) => (n.layout === 'blank' ? '' : n.title || '제목 없음');
+  // 바닥글 '자동'일 때 각 장 아래쪽에 찍히는 제목. 빈 문서는 제목 칸이 없으니 첫 줄(목록에 보이는 이름)을 쓴다
+  const footLabel = (n) => n.title || (n.layout === 'blank' ? firstText(n.html) : '제목 없음');
 
   /* ---------- A4 pagination ---------- */
   function metrics() {
@@ -1146,6 +1509,8 @@
   /* ---------- 쪽 설정 (문서마다: 여백, 줄 간격) ---------- */
   const MARGINS = { normal: 20, narrow: 12.7, tight: 8 }; // A4 여백(mm): 보통 / 좁게 / 아주 좁게
   const LINE_HEIGHTS = [1, 1.15, 1.3, 1.5, 1.7, 2];          // 줄 간격 선택지 (1.7이 기본)
+  const MARGIN_LABELS = { normal: '보통', narrow: '좁게', tight: '아주 좁게' };
+  const lhText = (v) => (v % 1 ? String(v) : v.toFixed(1)); // 1 → "1.0", 1.15 → "1.15"
   const DEFAULT_LH = 1.7;
   const marginMm = (p) => MARGINS[p && p.margin] || MARGINS.normal;
   const lineHeightOf = (p) => (p && Number(p.lineHeight)) || DEFAULT_LH;
@@ -1225,7 +1590,8 @@
         continue;
       }
       if (tag === 'TABLE' && el.rows.length > 1) {
-        splitRows([...el.rows], () => { const t = el.cloneNode(false); const tb = document.createElement('tbody'); t.appendChild(tb); return [t, tb]; }, mbOf(el) + 2, () => {});
+        const cg = el.querySelector(':scope > colgroup'); // 열 너비는 다음 장으로 이어지는 표에도 그대로
+        splitRows([...el.rows], () => { const t = el.cloneNode(false); if (cg) t.appendChild(cg.cloneNode(true)); const tb = document.createElement('tbody'); t.appendChild(tb); return [t, tb]; }, mbOf(el) + 2, () => {});
         continue;
       }
       if (tag === 'PRE' && (h > pageH || room() > pageH * 0.3)) { splitPre(el); continue; }
@@ -1244,8 +1610,14 @@
     Promise.all(srcs.map((s) => new Promise((r) => { const im = new Image(); im.onload = im.onerror = r; im.src = s; }))).then(cb);
   }
 
+  // 쪽 번호 모양: total "1 / 3", plain "1", dash "- 1 -", none 없음
+  const pageNumText = (fmt, i, total) => ({ plain: `${i}`, dash: `- ${i} -`, none: '' })[fmt] ?? `${i} / ${total}`;
+  // 바닥글 왼쪽 글자: null이면 자동(title = 문서 제목, 빈 문서는 첫 줄), 그 밖에는 직접 입력한 글자('' = 없음)
+  const footerText = (page, title) => (page && page.footer !== null && page.footer !== undefined ? page.footer : title || '');
+
   function renderSheets(container, pages, title, firstTitle = false, page = {}) {
     container.innerHTML = '';
+    const left = footerText(page, title);
     pages.forEach(({ nodes }, i) => {
       const sheet = document.createElement('div');
       sheet.className = 'sheet';
@@ -1253,10 +1625,21 @@
       const body = document.createElement('div');
       body.className = 'sheet-body paper-flow' + (firstTitle && i === 0 ? ' first-title' : '');
       nodes.forEach((n) => body.appendChild(n));
-      const foot = document.createElement('div');
-      foot.className = 'sheet-foot';
-      foot.innerHTML = `<span>${esc(title || '')}</span><span>${i + 1} / ${pages.length}</span>`;
-      sheet.append(body, foot);
+      sheet.appendChild(body);
+      if (page.header) {
+        const head = document.createElement('div');
+        head.className = 'sheet-head';
+        head.textContent = page.header;
+        sheet.appendChild(head);
+      }
+      const num = pageNumText(page.pageNum, i + 1, pages.length);
+      if (left || num) {
+        const foot = document.createElement('div');
+        foot.className = 'sheet-foot';
+        if (page.pageNum === 'dash' && !left) { foot.style.justifyContent = 'center'; foot.innerHTML = `<span>${esc(num)}</span>`; } // "- 1 -"만 있으면 가운데
+        else foot.innerHTML = `<span>${esc(left)}</span><span>${esc(num)}</span>`;
+        sheet.appendChild(foot);
+      }
       container.appendChild(sheet);
     });
   }
@@ -1344,7 +1727,7 @@
     const count = notes.filter((n) => n.groupId === id).length;
     const ok = await ask({ message: `"${g.name}" 그룹을 삭제할까요?${count ? `\n안의 notes ${count}개는 지워지지 않고 그룹 없는 notes로 옮겨집니다.` : ''}`, ok: '그룹 삭제', danger: true });
     if (!ok) return;
-    notes.forEach((n) => { if (n.groupId === id) n.groupId = null; });
+    [...notes, ...trash].forEach((n) => { if (n.groupId === id) n.groupId = null; });
     groups = groups.filter((x) => x.id !== id);
     persist(); renderSidebar();
     toast('그룹을 삭제했습니다.');
@@ -1536,82 +1919,93 @@
     center: svg('<path d="M4 6h16M7 10h10M4 14h16M7 18h10"/>'),
     right: svg('<path d="M4 6h16M10 10h10M4 14h16M10 18h10"/>'),
     justify: svg('<path d="M4 6h16M4 10h16M4 14h16M4 18h16"/>'),
-    ul: svg('<circle cx="5" cy="7" r="1.2" fill="currentColor"/><circle cx="5" cy="12" r="1.2" fill="currentColor"/><circle cx="5" cy="17" r="1.2" fill="currentColor"/><path d="M9 7h11M9 12h11M9 17h11"/>'),
-    ol: svg('<path d="M10 7h10M10 12h10M10 17h10"/><path d="M4 5.5 5.5 4.8V9M3.6 14.2a1.2 1.2 0 0 1 2.2.6c0 .9-2.2 1.6-2.2 2.9h2.4" stroke-width="1.5"/>'),
-    check: svg('<rect x="3" y="4.5" width="6" height="6" rx="1.2"/><path d="m4.6 7.6 1.2 1.2 2-2.2"/><rect x="3" y="13.5" width="6" height="6" rx="1.2"/><path d="M12 7.5h8M12 16.5h8"/>'),
+    page: svg('<path d="M6 2h9l4 4v16H6z"/><path d="M15 2v4h4"/><path d="M9 10h7M9 14h7M9 18h4" stroke-width="1.6"/>'),
     link: svg('<path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"/>'),
     image: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>'),
     table: svg('<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 10h18M3 15h18M9 4v16M15 4v16"/>'),
     hr: svg('<path d="M4 12h16"/>'),
     pagebreak: svg('<path d="M6 3v5h12V3M6 21v-5h12v5"/><path d="M3 12h2M8 12h2M13 12h2M18 12h3"/>'),
     clear: svg('<path d="M4 7V5h12v2M10 5 7 19M5 19h6"/><path d="m15 14 5 5m0-5-5 5"/>'),
+    history: svg('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>'),
+    share: svg('<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/>'),
+    restore: svg('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>'),
   };
 
-  // 쪽 설정: 여백(편집 공간 넓히기)과 줄 간격. 서식·마크다운 편집 막대에 똑같이 들어간다
+  // 쪽 설정: 여백 · 줄 간격은 막대에서 바로 고르고, 머리글 · 바닥글 · 쪽 번호는 버튼으로 쪽 설정 창을 연다
+  // 서식 · 마크다운 편집 막대에 똑같이 들어간다
   const PAGE_CONTROLS = `
-      <label class="tb-lbl" title="A4 여백. 좁힐수록 한 장에 쓰는 공간이 넓어집니다">여백
-        <select class="tb-select" id="marginSel" aria-label="A4 여백">
-          <option value="normal">보통 (20mm)</option>
-          <option value="narrow">좁게 (12.7mm)</option>
-          <option value="tight">아주 좁게 (8mm)</option>
-        </select>
-      </label>
-      <label class="tb-lbl" title="본문 줄 간격 (문서 전체)">줄 간격
-        <select class="tb-select" id="lhSel" aria-label="줄 간격">
-          ${LINE_HEIGHTS.map((v) => `<option value="${v}">${v.toFixed(v % 1 ? (String(v).split('.')[1].length) : 1)}${v === DEFAULT_LH ? ' (기본)' : ''}</option>`).join('')}
-        </select>
-      </label>`;
+        <label class="tb-lbl" title="A4 여백. 좁힐수록 한 장에 쓰는 공간이 넓어집니다">여백
+          <select class="tb-select" id="marginSel" aria-label="A4 여백">
+            ${Object.keys(MARGINS).map((k) => `<option value="${k}" title="${MARGINS[k]}mm">${MARGIN_LABELS[k]}</option>`).join('')}
+          </select>
+        </label>
+        <label class="tb-lbl" title="본문 줄 간격 (문서 전체)">줄 간격
+          <select class="tb-select" id="lhSel" aria-label="줄 간격">
+            ${LINE_HEIGHTS.map((v) => `<option value="${v}"${v === DEFAULT_LH ? ' title="기본 줄 간격"' : ''}>${lhText(v)}</option>`).join('')}
+          </select>
+        </label>
+        <button class="tb text" data-act="page" title="쪽 설정 창: 머리글 · 바닥글 · 쪽 번호 (미리 보기)">${ICON.page}머리글·바닥글</button>`;
 
+  /* 서식 도구 막대: 자주 쓰는 순서대로 무리 지어 둔다
+     되돌리기 | 문단 | 글자 크기 | 글자 꾸밈·서식 지우기 | 정렬 | 넣기 | 쪽 설정
+     표 안에 커서가 있으면 표 바로 위에 표 편집 막대(#tblBar)가 뜬다 */
   const FMTBAR = `
     <div class="fmtbar" id="fmtbar" role="toolbar" aria-label="서식">
-      <button class="tb" data-fmt="undo" title="실행 취소 (Ctrl+Z)">${ICON.undo}</button>
-      <button class="tb" data-fmt="redo" title="다시 실행 (Ctrl+Y)">${ICON.redo}</button>
+      <div class="tb-grp">
+        <button class="tb" data-fmt="undo" title="실행 취소 (Ctrl+Z)" aria-label="실행 취소">${ICON.undo}</button>
+        <button class="tb" data-fmt="redo" title="다시 실행 (Ctrl+Y)" aria-label="다시 실행">${ICON.redo}</button>
+      </div>
+      <div class="tb-grp">
+        <select class="tb-select tb-block" id="blockSel" title="문단 스타일" aria-label="문단 스타일">
+          <option value="p">본문</option><option value="h2">제목 1</option><option value="h3">제목 2</option>
+          <option value="h4">제목 3</option><option value="blockquote">인용</option><option value="pre">코드</option>
+        </select>
+      </div>
+      <div class="tb-grp tb-size">
+        <button class="tb" data-fmt="sizeDown" title="글자 작게 (Ctrl+Shift+&lt;)" aria-label="글자 작게">−</button>
+        <select class="tb-select" id="sizeSel" title="글자 크기 (pt)" aria-label="글자 크기">
+          <option value="">크기</option>
+          ${FONT_SIZES.map((s) => `<option value="${s}"${s === 10.5 ? ' title="기본 크기"' : ''}>${s}</option>`).join('')}
+        </select>
+        <button class="tb" data-fmt="sizeUp" title="글자 크게 (Ctrl+Shift+&gt;)" aria-label="글자 크게">+</button>
+      </div>
+      <div class="tb-grp">
+        <button class="tb" data-fmt="bold" data-state="bold" title="굵게 (Ctrl+B)" aria-label="굵게"><b>B</b></button>
+        <button class="tb" data-fmt="italic" data-state="italic" title="기울임 (Ctrl+I)" aria-label="기울임"><i>I</i></button>
+        <button class="tb" data-fmt="underline" data-state="underline" title="밑줄 (Ctrl+U)" aria-label="밑줄"><u>U</u></button>
+        <button class="tb" data-fmt="strikeThrough" data-state="strikeThrough" title="취소선" aria-label="취소선"><s>S</s></button>
+        <button class="tb" data-fmt="color" title="글자색" aria-label="글자색"><span class="clr">A<i></i></span></button>
+        <button class="tb" data-fmt="highlight" title="형광펜" aria-label="형광펜">${ICON.marker}</button>
+        <button class="tb" data-fmt="removeFormat" title="서식 지우기" aria-label="서식 지우기">${ICON.clear}</button>
+      </div>
+      <div class="tb-grp">
+        <button class="tb" data-fmt="justifyLeft" data-state="justifyLeft" title="왼쪽 정렬" aria-label="왼쪽 정렬">${ICON.left}</button>
+        <button class="tb" data-fmt="justifyCenter" data-state="justifyCenter" title="가운데 정렬" aria-label="가운데 정렬">${ICON.center}</button>
+        <button class="tb" data-fmt="justifyRight" data-state="justifyRight" title="오른쪽 정렬" aria-label="오른쪽 정렬">${ICON.right}</button>
+        <button class="tb" data-fmt="justifyFull" data-state="justifyFull" title="양쪽 정렬" aria-label="양쪽 정렬">${ICON.justify}</button>
+      </div>
+      <div class="tb-grp">
+        <button class="tb" data-fmt="link" title="링크" aria-label="링크">${ICON.link}</button>
+        <button class="tb" data-fmt="image" title="이미지 (붙여넣기 · 끌어다 놓기도 됨)" aria-label="이미지">${ICON.image}</button>
+        <button class="tb" data-fmt="table" title="표 (3×3)" aria-label="표">${ICON.table}</button>
+        <button class="tb" data-fmt="hr" title="구분선" aria-label="구분선">${ICON.hr}</button>
+        <button class="tb" data-fmt="pagebreak" title="쪽 나눔 (이후 내용을 다음 장으로)" aria-label="쪽 나눔">${ICON.pagebreak}</button>
+      </div>
+      <div class="tb-grp tb-page">${PAGE_CONTROLS}
+      </div>
+    </div>
+    <div class="tbl-bar" id="tblBar" role="toolbar" aria-label="표 편집" hidden>
+      <span class="tbl-lbl">${ICON.table}표</span>
+      <button class="tb text" data-fmt="rowAbove" title="위에 행 넣기">위에 행</button>
+      <button class="tb text" data-fmt="rowAdd" title="아래에 행 넣기">아래에 행</button>
+      <button class="tb text" data-fmt="colLeft" title="왼쪽에 열 넣기">왼쪽에 열</button>
+      <button class="tb text" data-fmt="colAdd" title="오른쪽에 열 넣기">오른쪽에 열</button>
       <span class="sep"></span>
-      ${PAGE_CONTROLS}
+      <button class="tb text" data-fmt="rowDel" title="커서가 있는 행 지우기">행 삭제</button>
+      <button class="tb text" data-fmt="colDel" title="커서가 있는 열 지우기">열 삭제</button>
       <span class="sep"></span>
-      <select class="tb-select" id="blockSel" title="문단 스타일" aria-label="문단 스타일">
-        <option value="p">본문</option><option value="h2">제목 1</option><option value="h3">제목 2</option>
-        <option value="h4">제목 3</option><option value="blockquote">인용</option><option value="pre">코드</option>
-      </select>
-      <span class="sep"></span>
-      <button class="tb text" data-fmt="sizeDown" title="글자 작게 (Ctrl+Shift+&lt;)">A−</button>
-      <select class="tb-select" id="sizeSel" title="글자 크기 (pt)" aria-label="글자 크기">
-        <option value="">크기</option>
-        ${FONT_SIZES.map((s) => `<option value="${s}">${s}${s === 10.5 ? ' (기본)' : ''}</option>`).join('')}
-      </select>
-      <button class="tb text" data-fmt="sizeUp" title="글자 크게 (Ctrl+Shift+&gt;)">A+</button>
-      <span class="sep"></span>
-      <button class="tb" data-fmt="bold" data-state="bold" title="굵게 (Ctrl+B)"><b>B</b></button>
-      <button class="tb" data-fmt="italic" data-state="italic" title="기울임 (Ctrl+I)"><i>I</i></button>
-      <button class="tb" data-fmt="underline" data-state="underline" title="밑줄 (Ctrl+U)"><u>U</u></button>
-      <button class="tb" data-fmt="strikeThrough" data-state="strikeThrough" title="취소선"><s>S</s></button>
-      <button class="tb" data-fmt="color" title="글자색"><span class="clr">A<i></i></span></button>
-      <button class="tb" data-fmt="highlight" title="형광펜">${ICON.marker}</button>
-      <span class="sep"></span>
-      <button class="tb" data-fmt="justifyLeft" data-state="justifyLeft" title="왼쪽 정렬">${ICON.left}</button>
-      <button class="tb" data-fmt="justifyCenter" data-state="justifyCenter" title="가운데 정렬">${ICON.center}</button>
-      <button class="tb" data-fmt="justifyRight" data-state="justifyRight" title="오른쪽 정렬">${ICON.right}</button>
-      <button class="tb" data-fmt="justifyFull" data-state="justifyFull" title="양쪽 정렬">${ICON.justify}</button>
-      <span class="sep"></span>
-      <button class="tb" data-fmt="insertUnorderedList" data-state="insertUnorderedList" title="글머리 기호 목록">${ICON.ul}</button>
-      <button class="tb" data-fmt="insertOrderedList" data-state="insertOrderedList" title="번호 목록">${ICON.ol}</button>
-      <button class="tb" data-fmt="checklist" title="체크리스트">${ICON.check}</button>
-      <span class="sep"></span>
-      <button class="tb" data-fmt="link" title="링크">${ICON.link}</button>
-      <button class="tb" data-fmt="image" title="이미지">${ICON.image}</button>
-      <button class="tb" data-fmt="table" title="표 (3×3)">${ICON.table}</button>
-      <button class="tb" data-fmt="hr" title="구분선">${ICON.hr}</button>
-      <button class="tb" data-fmt="pagebreak" title="쪽 나눔 (이후 내용을 다음 장으로)">${ICON.pagebreak}</button>
-      <span class="sep"></span>
-      <button class="tb" data-fmt="removeFormat" title="서식 지우기">${ICON.clear}</button>
-      <span class="tbl-group" id="tblGroup" hidden>
-        <span class="sep"></span>
-        <button class="tb text" data-fmt="rowAdd" title="아래에 행 추가">+행</button>
-        <button class="tb text" data-fmt="colAdd" title="오른쪽에 열 추가">+열</button>
-        <button class="tb text" data-fmt="rowDel" title="현재 행 삭제">−행</button>
-        <button class="tb text" data-fmt="colDel" title="현재 열 삭제">−열</button>
-        <button class="tb text" data-fmt="tableDel" title="표 삭제">표 삭제</button>
-      </span>
+      <button class="tb text" data-fmt="colEven" title="열 너비를 똑같이 (칸 경계를 끌면 너비를 바꿀 수 있습니다)">열 너비 같게</button>
+      <button class="tb text danger" data-fmt="tableDel" title="표 전체 지우기">표 삭제</button>
     </div>`;
 
   const backBtn = `<button class="icon-btn back-btn" data-act="back" aria-label="목록으로">${ICON.back}</button>`;
@@ -1623,9 +2017,9 @@
         <button data-tab="write">작성</button><button data-tab="preview">A4 보기</button>
       </div>
       <button class="btn small" data-act="mdpb" title="커서 위치에서 다음 장으로 넘기기">쪽 나눔</button>
-      ${PAGE_CONTROLS}
-      <span><code># 제목</code> <code>**굵게**</code> <code>*기울임*</code> <code>~~취소선~~</code> <code>- 목록</code> <code>1. 번호</code>
-        <code>- [ ] 할 일</code> <code>| 표 | 칸 |</code> <code>\`\`\` 코드</code> <code>[링크](https://)</code> <code>&gt; 인용</code></span>
+      <span class="tb-page">${PAGE_CONTROLS}</span>
+      <span class="md-hints"><code># 제목</code> <code>**굵게**</code> <code>*기울임*</code> <code>~~취소선~~</code>
+        <code>| 표 | 칸 |</code> <code>\`\`\` 코드</code> <code>[링크](https://)</code> <code>&gt; 인용</code></span>
     </div>`;
 
   function editToolbar() {
@@ -1659,7 +2053,7 @@
         <h1>사용법</h1>
         <p class="muted" style="color:var(--muted)">문서를 A4 용지 단위로 정리하고, 화면에 보이는 그대로 출력하는 notes 앱입니다.</p>
         <div class="toc">
-          ${[['start', '시작하기'], ['screen', '화면 구성'], ['edit', '편집 방식'], ['rich', '서식 도구'], ['md', '마크다운'], ['a4', 'A4와 출력'], ['keys', '단축키'], ['save', '저장과 백업']]
+          ${[['start', '시작하기'], ['screen', '화면 구성'], ['edit', '편집 방식'], ['rich', '서식 도구'], ['md', '마크다운'], ['a4', 'A4와 출력'], ['share', '공유 · 기록 · 휴지통'], ['keys', '단축키'], ['save', '저장과 백업']]
             .map(([id, t]) => `<button data-goto="h-${id}">${t}</button>`).join('')}
         </div>
 
@@ -1680,8 +2074,8 @@
           <tr><th>그룹</th><td>폴더 버튼으로 그룹을 만들고, note를 그룹 안으로 끌어다 놓습니다. 접힌 그룹 이름 위에 놓아도 들어갑니다. 그룹 이름을 누르면 접고 펼치며, <strong>···</strong> 버튼(또는 오른쪽 클릭)으로 새 note · 이름 변경 · 순서 이동 · 그룹 삭제를 합니다. 그룹을 지워도 안의 notes는 남습니다.</td></tr>
           <tr><th>오른쪽 클릭</th><td>note를 오른쪽 클릭하면 고정, 그룹으로 이동, 삭제 메뉴가 열립니다.</td></tr>
           <tr><th>너비 조절</th><td>왼쪽 목록의 오른쪽 경계를 끌어서 넓히거나 좁힙니다. 두 번 누르면 원래 너비로 돌아갑니다.</td></tr>
-          <tr><th>왼쪽 아래</th><td>계정 칸. 누르면 이름 변경, 프로필 이미지 올리기·삭제, 비밀번호 변경, 백업 파일 받기/복원, 테마 전환, 사용법, 로그아웃 메뉴가 열립니다.</td></tr>
-          <tr><th>위쪽 도구 막대</th><td>쪽수, 저장 상태, 편집 · 삭제 · 출력 버튼</td></tr>
+          <tr><th>왼쪽 아래</th><td><strong>휴지통</strong>과 계정 칸. 계정 칸을 누르면 이름 변경, 프로필 이미지, 비밀번호 변경, 백업 파일 받기/복원, 테마 전환, 사용법, 로그아웃 메뉴가 열립니다.</td></tr>
+          <tr><th>위쪽 도구 막대</th><td>쪽수, 저장 상태, 편집 · 기록 · 공유 · 삭제 · PDF · 출력 버튼</td></tr>
         </tbody></table>
 
         ${sec('edit', '편집 방식')}
@@ -1694,12 +2088,12 @@
         ${sec('rich', '서식 도구')}
         <table><tbody>
           <tr><th>문단</th><td>본문, 제목 1~3, 인용, 코드 블록</td></tr>
-          <tr><th>글자</th><td>글자 크기(A− / 목록 / A+), 굵게, 기울임, 밑줄, 취소선, 글자색, 형광펜</td></tr>
-          <tr><th>정렬</th><td>왼쪽, 가운데, 오른쪽, 양쪽</td></tr>
-          <tr><th>목록</th><td>글머리 기호, 번호, 체크리스트. 체크리스트는 네모 칸을 누르면 체크됩니다.</td></tr>
+          <tr><th>글자</th><td>글자 크기(− / 크기 목록 / +), 굵게, 기울임, 밑줄, 취소선, 글자색, 형광펜</td></tr>
+          <tr><th>정렬</th><td>왼쪽, 가운데, 오른쪽, 양쪽. 지금 문단의 정렬 버튼이 켜져 보입니다.</td></tr>
           <tr><th>삽입</th><td>링크, 이미지(붙여넣기 · 끌어놓기도 가능), 표, 구분선, 쪽 나눔</td></tr>
-          <tr><th>표 편집</th><td>커서를 표 안에 두면 행/열 추가 · 삭제, 표 삭제 버튼이 나타납니다.</td></tr>
-          <tr><th>쪽 설정</th><td><strong>여백</strong>(보통 20mm · 좁게 12.7mm · 아주 좁게 8mm) — 좁힐수록 A4 한 장에 쓰는 공간이 넓어집니다. <strong>줄 간격</strong>(1.0 ~ 2.0, 기본 1.7) — 문서 전체에 적용됩니다. 둘 다 출력에도 그대로 반영되고, 마크다운 편집 막대에도 있습니다.</td></tr>
+          <tr><th>이미지</th><td>이미지를 누르면 모서리 손잡이가 나옵니다. 끌어서 크기를 바꾸고, 막대에서 25% · 50% · 75% · 100%를 고르거나 지웁니다.</td></tr>
+          <tr><th>표 편집</th><td>커서를 표 안에 두면 표 바로 위에 <strong>표 막대</strong>가 뜹니다. 위/아래에 행, 왼쪽/오른쪽에 열 넣기, 행 · 열 삭제, 열 너비 같게, 표 삭제를 합니다. 열 경계를 끌면 <strong>열 너비</strong>를 바꿀 수 있습니다.</td></tr>
+          <tr><th>쪽 설정</th><td>도구 막대 오른쪽 끝(마크다운 편집 막대에도 있음). <strong>여백</strong>(보통 20mm · 좁게 12.7mm · 아주 좁게 8mm)과 <strong>줄 간격</strong>(1.0 ~ 2.0, 기본 1.7)은 막대에서 바로 고릅니다. <strong>머리글·바닥글</strong> 버튼은 쪽 설정 창을 열어 <strong>머리글</strong>(각 장 위쪽 가운데), <strong>바닥글</strong>(아래쪽 왼쪽: 자동=제목, 빈 문서는 첫 줄 · 직접 입력 · 없음), <strong>쪽 번호</strong>(1 / 3 · 1 · - 1 - · 없음)를 정합니다. 창에서는 고르는 대로 작은 A4 그림이 바뀌어 미리 볼 수 있고, 모두 출력에도 그대로 반영됩니다.</td></tr>
         </tbody></table>
         <p>다른 웹페이지나 문서에서 복사한 내용은 굵게 · 색 · 표 · 목록만 남기고 정리해서 붙여넣습니다.</p>
 
@@ -1721,9 +2115,16 @@
         <ul>
           <li>내용이 한 장(본문 높이 251mm)을 넘으면 자동으로 다음 장으로 넘어갑니다. 목록 · 표 · 코드 블록은 장을 넘어 이어지고, 소제목은 다음 내용과 같은 장에 붙습니다.</li>
           <li>원하는 곳에서 장을 나누려면 <strong>쪽 나눔</strong>을 넣습니다.</li>
-          <li>각 장 아래에는 제목과 쪽 번호가 찍힙니다.</li>
-          <li>출력 대화상자에서 <strong>배율 100%</strong>로 두세요. PDF로 저장하면 파일 이름이 문서 제목이 됩니다.</li>
+          <li>각 장 아래에는 제목과 쪽 번호가 찍힙니다. 도구 막대의 머리글·바닥글 버튼으로 바꿀 수 있습니다.</li>
+          <li>출력 대화상자에서 <strong>배율 100%</strong>로 두세요. <strong>PDF</strong> 버튼을 누르고 대상에서 "PDF로 저장"을 고르면 파일 이름이 문서 제목이 됩니다.</li>
         </ul>
+
+        ${sec('share', '공유 · 기록 · 휴지통')}
+        <table><tbody>
+          <tr><th>공유</th><td><strong>공유 → 링크 만들기</strong>. 링크를 아는 사람은 로그인 없이 읽기 전용으로 보고 출력할 수 있습니다. note를 고치면 링크 내용도 바로 바뀌고, <strong>링크 끊기</strong>를 누르거나 휴지통에 넣으면 더는 열리지 않습니다.</td></tr>
+          <tr><th>버전 기록</th><td><strong>기록</strong> 버튼. 저장할 때 10분에 한 번씩 이전 내용이 남습니다(note마다 최근 20개). 골라서 A4로 미리 보고 되돌릴 수 있고, 되돌리기 전 내용도 기록에 남습니다.</td></tr>
+          <tr><th>휴지통</th><td>삭제한 note는 휴지통에 30일 동안 남았다가 자동으로 지워집니다. 왼쪽 아래 <strong>휴지통</strong>에서 되살리거나 바로 완전히 지웁니다. 삭제 직후 알림의 <strong>되돌리기</strong>로도 되살립니다.</td></tr>
+        </tbody></table>
 
         ${sec('keys', '단축키')}
         <table><tbody>
@@ -1731,31 +2132,36 @@
           <tr><td><kbd>/</kbd></td><td>검색창으로 이동</td></tr>
           <tr><td><kbd>Enter</kbd></td><td>편집 시작 (보기 화면 · 목록에서)</td></tr>
           <tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd></td><td>저장하고 계속 편집</td></tr>
-          <tr><td><kbd>Esc</kbd></td><td>편집 취소</td></tr>
+          <tr><td><kbd>Esc</kbd></td><td>편집 취소 · 창 닫기</td></tr>
+          <tr><td><kbd>Delete</kbd></td><td>목록에서 고른 note를 휴지통으로</td></tr>
           <tr><td><kbd>Ctrl</kbd>+<kbd>P</kbd></td><td>출력</td></tr>
           <tr><td><kbd>Ctrl</kbd>+<kbd>B</kbd> / <kbd>I</kbd> / <kbd>U</kbd></td><td>굵게 / 기울임 / 밑줄</td></tr>
           <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>&lt;</kbd> <kbd>&gt;</kbd></td><td>글자 작게 / 크게</td></tr>
-          <tr><td><kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd></td><td>목록 들여쓰기 / 내어쓰기</td></tr>
           <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd></td><td>실행 취소 / 다시 실행</td></tr>
         </tbody></table>
 
         ${sec('save', '저장과 백업')}
         <p>notes는 <strong>내 계정</strong>에 저장됩니다. 같은 아이디로 로그인하면 어느 기기, 어느 브라우저에서든 같은 notes가 보입니다.</p>
-        <p><strong>자동 로그인</strong>을 켜면 30일 동안(쓰는 동안 계속 연장) 다시 묻지 않고, 끄면 브라우저를 닫을 때 로그아웃됩니다. 로그아웃, 비밀번호 변경, 프로필 이미지(사진을 고르면 가운데를 정사각형으로 잘라 256×256으로 줄여 저장)는 계정 메뉴에 있습니다. 비밀번호를 바꾸면 다른 기기의 로그인은 모두 끊깁니다.</p>
+        <p><strong>자동 로그인</strong>을 켜면 30일 동안(쓰는 동안 계속 연장) 다시 묻지 않고, 끄면 브라우저를 닫을 때 로그아웃됩니다. 로그아웃, 비밀번호 변경, 프로필 이미지는 계정 메뉴에 있습니다. 프로필 이미지는 사진을 끌어다 놓거나 붙여넣은 뒤, 끌어서 위치를 맞추고 확대 · 회전해서 미리 보며 저장합니다. 비밀번호를 바꾸면 다른 기기의 로그인은 모두 끊깁니다. 비밀번호를 잊었으면 로그인 화면의 <strong>비밀번호를 잊으셨나요?</strong>로 가입한 이메일에 재설정 링크를 받습니다.</p>
+        <p><strong>오프라인</strong>: notes는 이 기기에도 저장됩니다. 인터넷이 끊겨도 계속 쓰고 저장할 수 있고, 연결되면 자동으로 계정에 저장합니다. 인터넷 없이 열어도 마지막으로 본 notes가 열립니다. 로그아웃하면 이 기기의 저장본은 지워집니다.</p>
         <table><tbody>
           <tr><th>저장 상태 (위쪽 도구 막대)</th><th>뜻</th></tr>
-          <tr><td><span class="status"><span class="st-txt">저장됨</span></span></td><td>이 브라우저에 저장되어 있습니다.</td></tr>
+          <tr><td><span class="status"><span class="st-txt">저장됨</span></span></td><td>계정에 저장되어 있습니다.</td></tr>
           <tr><td><span class="status warn"><span class="st-txt">변경 사항 있음</span></span></td><td>빨간 불: 아직 저장하지 않은 내용이 있습니다.</td></tr>
           <tr><td><span class="status warn"><span class="st-txt">저장 중…</span></span></td><td>서버에 저장하고 있습니다.</td></tr>
-          <tr><td><span class="status err"><span class="st-txt">저장 실패</span></span></td><td>서버에 저장하지 못했습니다. 연결이 돌아오면 자동으로 다시 저장합니다.</td></tr>
+          <tr><td><span class="status warn"><span class="st-txt">오프라인 · 기기에 저장됨</span></span></td><td>인터넷이 끊겨 이 기기에만 저장했습니다. 연결되면 자동으로 계정에 저장합니다.</td></tr>
+          <tr><td><span class="status err"><span class="st-txt">저장 실패</span></span></td><td>서버에 저장하지 못했습니다. 잠시 뒤 자동으로 다시 저장합니다.</td></tr>
         </tbody></table>
-        <p>왼쪽 아래 <strong>계정 칸 → 백업 파일 받기</strong>로 전체 notes를 JSON 파일로 받고, <strong>백업에서 복원</strong>으로 되돌립니다. note 하나는 이미지를 포함해 약 1.9MB까지 저장할 수 있습니다.</p>
+        <p>왼쪽 아래 <strong>계정 칸 → 백업 파일 받기</strong>로 전체 notes를 JSON 파일로 받고, <strong>백업에서 복원</strong>으로 되돌립니다. 백업 파일에는 이미지도 함께 들어갑니다. 본문 이미지는 따로 저장소에 올라가므로 note 크기(약 1.9MB 제한)를 거의 차지하지 않습니다.</p>
       </article></div>`;
   }
 
   function renderMain(retry) {
+    hideImgSel(); // 화면을 다시 그리면 선택했던 이미지 요소가 사라지므로
+    updateAccount(); // 휴지통 버튼 강조
     if (state.view === 'empty') return renderEmpty();
     if (state.view === 'help') return renderHelp();
+    if (state.view === 'trash') return renderTrash();
     const n = current();
     const main = $('#main');
     if (!n) { state.view = 'empty'; return renderEmpty(); }
@@ -1791,6 +2197,7 @@
                   <div class="ed-body" id="edBody" contenteditable="true" spellcheck="false"></div>
                 </div>
                 <div class="markers" id="markers"></div>
+                <div class="sheet-head" id="edHead" hidden></div>
               </div>
             </div>
           </div>
@@ -1805,6 +2212,7 @@
       try { document.execCommand('defaultParagraphSeparator', false, 'p'); document.execCommand('styleWithCSS', false, true); } catch (e) {}
       setupEditorDom();
       syncPageControls();
+      updateEdHead();
       savedRange = null;
       fit();
       updatePreview();
@@ -1816,7 +2224,10 @@
         <span class="status" id="saveStatus"></span>
         <div class="spacer"></div>
         <button class="btn" data-act="edit" title="편집 (Enter)">편집</button>
-        <button class="btn danger" data-act="delete">삭제</button>
+        <button class="btn" data-act="history" title="버전 기록: 예전 내용 보기·되돌리기">${ICON.history}<span class="btn-label">기록</span></button>
+        <button class="btn" data-act="share" title="읽기 전용 링크로 공유">${ICON.share}<span class="btn-label">공유</span></button>
+        <button class="btn danger" data-act="delete" title="휴지통으로 옮기기 (30일 안에 되살릴 수 있음)">${ICON.trash}<span class="btn-label">삭제</span></button>
+        <button class="btn" data-act="pdf" title="PDF로 저장">PDF</button>
         ${printBtn(true)}
       </div>
       <div class="workspace"><div class="desk"><div class="sheets" id="sheets"></div></div></div>`;
@@ -1843,21 +2254,115 @@
       html = sanitizeHtml($('#edBody').innerHTML);
     }
     const e = state.edit || {};
-    return { title, html, layout, margin: e.margin || 'normal', lineHeight: lineHeightOf(e), updatedAt: Date.now() };
+    return { title, html, layout, margin: e.margin || 'normal', lineHeight: lineHeightOf(e), ...pageMeta(e), updatedAt: Date.now() };
   }
+  // 머리글·바닥글·쪽 번호 (문서마다)
+  const pageMeta = (p) => ({ header: (p && p.header) || '', footer: p && p.footer !== undefined ? p.footer : null, pageNum: (p && p.pageNum) || 'total' });
+  const sameMeta = (a, b) => a.header === b.header && a.footer === b.footer && a.pageNum === b.pageNum;
   const editorOpen = () => !!($('#edBody') || $('#mdText'));
-  // 편집 막대의 여백·줄 간격 선택을 지금 문서 값으로 맞춘다
+  // 막대의 여백 · 줄 간격 고르기를 지금 문서 값에 맞춘다
   function syncPageControls() {
     if ($('#marginSel')) $('#marginSel').value = (state.edit && state.edit.margin) || 'normal';
     if ($('#lhSel')) $('#lhSel').value = String(lineHeightOf(state.edit));
   }
-  // 여백·줄 간격을 바꾸면 편집 용지에 바로 반영하고 쪽 나눔을 다시 계산한다 (저장은 Ctrl+S / 저장 버튼)
+  // 여백·줄 간격·머리글을 바꾸면 편집 용지에 바로 반영하고 쪽 나눔을 다시 계산한다 (저장은 Ctrl+S / 저장 버튼)
   function changePageSetting(patch) {
     state.edit = { ...state.edit, ...patch };
     const paper = $('#editPaper');
     if (paper) paper.setAttribute('style', pageVars(state.edit));
+    updateEdHead();
     updatePreview();
     if (state.mode === 'rich' && $('#edBody')) $('#edBody').focus({ preventScroll: true });
+  }
+  // 서식 편집 용지 위쪽 여백에 머리글을 미리 보여 준다
+  function updateEdHead() {
+    const h = $('#edHead');
+    if (!h) return;
+    h.textContent = (state.edit && state.edit.header) || '';
+    h.hidden = !h.textContent;
+  }
+
+  /* 쪽 설정 창: 여백 · 줄 간격 · 머리글 · 바닥글 · 쪽 번호를 한곳에서 정한다.
+     오른쪽 작은 A4 그림이 고르는 대로 바로 바뀌어서 결과를 미리 볼 수 있다.
+     적용하면 편집 용지에 바로 반영되고, 저장은 Ctrl+S / 저장 버튼 */
+  function openPageSetup() {
+    if (!state.editing) return;
+    $('#pop').hidden = true;
+    const e = state.edit, m = pageMeta(e);
+    const blank = current() && current().layout === 'blank';
+    const seg = (name, items, cur) => `<div class="opt-seg" role="radiogroup" data-seg="${name}">${items.map(([v, label, sub]) =>
+      `<button type="button" role="radio" data-v="${v}" aria-checked="${String(v) === String(cur)}">${label}${sub ? `<small>${sub}</small>` : ''}</button>`).join('')}</div>`;
+    openModal({
+      title: '쪽 설정', width: 560, kind: 'page',
+      body: `
+        <div class="ps">
+          <div class="ps-form">
+            <div class="form-row">여백 <small>좁힐수록 한 장에 더 많이 들어갑니다</small>
+              ${seg('margin', Object.keys(MARGINS).map((k) => [k, MARGIN_LABELS[k], MARGINS[k] + 'mm']), e.margin || 'normal')}</div>
+            <div class="form-row">줄 간격
+              ${seg('lh', LINE_HEIGHTS.map((v) => [v, lhText(v), v === DEFAULT_LH ? '기본' : '']), lineHeightOf(e))}</div>
+            <label class="form-row">머리글 <small>각 장 위쪽 가운데</small>
+              <input class="field" id="psHeader" maxlength="100" placeholder="비우면 없음" value="${esc(m.header)}" autocomplete="off"></label>
+            <div class="form-row">바닥글 <small>각 장 아래쪽 왼쪽</small>
+              ${seg('foot', [['auto', '자동', blank ? '첫 줄' : '제목'], ['custom', '직접 입력'], ['none', '없음']], m.footer === null ? 'auto' : m.footer === '' ? 'none' : 'custom')}
+              <input class="field" id="psFooter" maxlength="100" placeholder="바닥글에 넣을 글자" value="${esc(m.footer || '')}" autocomplete="off" aria-label="바닥글 글자"></div>
+            <div class="form-row">쪽 번호 <small>각 장 아래쪽 오른쪽</small>
+              ${seg('num', [['total', '1 / 3'], ['plain', '1'], ['dash', '- 1 -'], ['none', '없음']], m.pageNum)}</div>
+          </div>
+          <div class="ps-preview" aria-hidden="true"><div class="ps-sheet" id="psSheet"></div><span>미리보기</span></div>
+        </div>`,
+      foot: '<span class="hint">적용한 뒤 저장해야 남습니다 (Ctrl+S)</span><button class="btn" data-modal-close>취소</button><button class="btn primary" data-ps="ok">적용</button>',
+      onClick: (t) => {
+        const b = t.closest('.opt-seg button');
+        if (b) {
+          b.parentElement.querySelectorAll('button').forEach((x) => x.setAttribute('aria-checked', String(x === b)));
+          drawPagePreview(); // 입력 칸이 보이게 된 뒤에 초점을 옮긴다
+          if (b.closest('[data-seg="foot"]') && b.dataset.v === 'custom') $('#psFooter').focus();
+          return;
+        }
+        if (t.closest('[data-ps="ok"]')) applyPageSetup();
+      },
+    });
+    $('#modalBody').addEventListener('input', drawPagePreview);
+    drawPagePreview();
+  }
+  // 창에서 지금 고른 값
+  function readPageSetup() {
+    const pick = (name) => { const b = $(`[data-seg="${name}"] [aria-checked="true"]`); return b ? b.dataset.v : null; };
+    const mode = pick('foot'), custom = oneLine($('#psFooter').value);
+    return {
+      margin: MARGINS[pick('margin')] ? pick('margin') : 'normal',
+      lineHeight: parseFloat(pick('lh')) || DEFAULT_LH,
+      header: oneLine($('#psHeader').value),
+      footer: mode === 'auto' || (mode === 'custom' && !custom) ? null : mode === 'none' ? '' : custom,
+      footMode: mode,
+      pageNum: PAGE_NUMS.includes(pick('num')) ? pick('num') : 'total',
+    };
+  }
+  // 작은 A4 그림: 여백만큼 안쪽에 본문 줄(줄 간격만큼 띄움), 위에 머리글, 아래에 바닥글·쪽 번호
+  function drawPagePreview() {
+    const box = $('#psSheet');
+    if (!box) return;
+    const p = readPageSetup();
+    $('#psFooter').hidden = p.footMode !== 'custom';
+    const W = 150, scale = W / 210, pad = MARGINS[p.margin] * scale;
+    const left = footerText(p, footLabel(draft()) || '제목');
+    const num = pageNumText(p.pageNum, 1, 3);
+    const lines = [];
+    const gap = 3.2 * p.lineHeight;
+    for (let y = 0; y + 2 < 212 - pad * 2 - 12; y += gap) lines.push(`<i style="top:${y.toFixed(1)}px;width:${[100, 94, 98, 72, 100, 88][lines.length % 6]}%"></i>`);
+    box.style.setProperty('--pad', pad.toFixed(1) + 'px');
+    box.innerHTML = `
+      ${p.header ? `<div class="ps-head">${esc(p.header)}</div>` : ''}
+      <div class="ps-body">${lines.join('')}</div>
+      ${left || num ? `<div class="ps-foot${p.pageNum === 'dash' && !left ? ' c' : ''}"><span>${esc(left)}</span><span>${esc(num)}</span></div>` : ''}`;
+  }
+  function applyPageSetup() {
+    const { footMode, ...patch } = readPageSetup();
+    changePageSetting(patch);
+    syncPageControls();
+    closeModal();
+    toast('쪽 설정을 바꿨습니다. 저장해야 남습니다 (Ctrl+S).');
   }
   function enterMd(html) { state.md = { text: htmlToMd(html), html }; }
   function switchMode(mode) {
@@ -1971,16 +2476,31 @@
       try { on = document.queryCommandState(b.dataset.state); } catch (e) {}
       b.classList.toggle('on', on);
     });
-    const cl = !!selClosest('ul.checklist');
-    $('[data-fmt="checklist"]').classList.toggle('on', cl);
-    if (cl) $('[data-fmt="insertUnorderedList"]').classList.remove('on');
     let v = '';
     try { v = (document.queryCommandValue('formatBlock') || '').toLowerCase().replace(/[<>]/g, ''); } catch (e) {}
     $('#blockSel').value = ['h2', 'h3', 'h4', 'blockquote', 'pre'].includes(v) ? v : 'p';
     const pt = currentPt();
     $('#sizeSel').value = FONT_SIZES.includes(pt) ? String(pt) : '';
-    $('#tblGroup').hidden = !selClosest('table');
+    placeTblBar();
   }
+
+  /* 표 편집 막대: 커서가 표 안에 있으면 그 표 바로 위에 뜬다.
+     표 위쪽이 화면 밖으로 올라가면 서식 막대 바로 아래에 붙어 있다가, 표가 다 지나가면 사라진다 */
+  function placeTblBar() {
+    const bar = $('#tblBar'), fb = $('#fmtbar');
+    if (!bar || !fb) return;
+    const table = state.editing && selClosest('table');
+    if (!table || !table.isConnected) { bar.hidden = true; return; }
+    bar.hidden = false;
+    const r = table.getBoundingClientRect(), top0 = fb.getBoundingClientRect().bottom + 6;
+    const h = bar.offsetHeight, w = bar.offsetWidth;
+    const top = Math.max(top0, r.top - h - 6);
+    bar.style.visibility = r.bottom < top0 + h || r.top > innerHeight ? 'hidden' : '';
+    bar.style.top = top + 'px';
+    bar.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px';
+  }
+  document.addEventListener('scroll', () => { if ($('#tblBar') && !$('#tblBar').hidden) requestAnimationFrame(placeTblBar); }, true);
+  window.addEventListener('resize', () => requestAnimationFrame(placeTblBar));
 
   /* 글자 크기: 브라우저 명령(fontSize 7)으로 감싼 뒤 실제 pt 값으로 바꿔 넣는다 */
   function fixFontSpans() {
@@ -2015,15 +2535,6 @@
     if (next) applyFontSize(next);
   }
 
-  function toggleChecklist() {
-    restoreRange();
-    const list = selClosest('ul,ol');
-    if (list && list.classList.contains('checklist')) document.execCommand('insertUnorderedList');
-    else if (list && list.tagName === 'UL') list.classList.add('checklist');
-    else { document.execCommand('insertUnorderedList'); const ul = selClosest('ul'); if (ul) ul.classList.add('checklist'); }
-    afterEdit();
-  }
-
   async function insertLink() {
     const range = savedRange && savedRange.cloneRange();
     const url = ((await ask({ message: '링크 주소를 입력하세요', input: true, value: 'https://' })) || '').trim();
@@ -2034,56 +2545,173 @@
     else exec('insertHTML', `<a href="${esc(url)}">${esc(url)}</a>&nbsp;`);
   }
 
-  function insertImageFile(file) {
+  /* 본문 이미지 넣기
+     - 큰 사진은 줄인다 (R2에 올릴 때 가로 1600px, note 안에 넣을 때 1200px, JPEG)
+     - 서버에 이미지 저장소(R2)가 있으면 올리고 본문에는 주소(/img/<id>)만 넣는다 → note가 가볍다
+     - 저장소가 없거나 오프라인이면 예전처럼 note 안에 data: 주소로 넣는다 */
+  const readDataUrl = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
+  const loadImg = (src) => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('이미지를 읽을 수 없습니다.')); i.src = src; });
+  async function shrinkImage(file, max, keepUnder) {
+    const dataUrl = await readDataUrl(file);
+    const img = await loadImg(dataUrl);
+    let w = img.naturalWidth, h = img.naturalHeight;
+    if (w <= max && file.size <= keepUnder) return { blob: file, dataUrl, w, h }; // 작으면 그대로 (GIF 움직임·PNG 투명 유지)
+    const s = Math.min(1, max / w);
+    w = Math.round(w * s); h = Math.round(h * s);
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, w, h);
+    const blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', 0.85));
+    return { blob, dataUrl: c.toDataURL('image/jpeg', 0.85), w, h };
+  }
+  async function uploadImage(blob) {
+    let res;
+    try {
+      res = await fetch('/api/images', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': blob.type, 'X-Requested-With': 'knotes' }, body: blob });
+    } catch (e) { throw { offline: true, message: '오프라인' }; }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw { status: res.status, message: data.error || `이미지를 올리지 못했습니다 (${res.status}).` };
+    return data.url;
+  }
+  async function insertImageFile(file) {
     if (!/^image\/(png|jpeg|gif|webp)$/.test(file.type)) { toast('PNG, JPG, GIF, WEBP 이미지만 넣을 수 있습니다.'); return; }
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        let w = img.naturalWidth, h = img.naturalHeight, src = reader.result;
-        const MAX = 1200;
-        if (w > MAX || file.size > 400 * 1024) { // 저장 공간을 아끼기 위해 줄여서 넣는다
-          const s = Math.min(1, MAX / w);
-          w = Math.round(w * s); h = Math.round(h * s);
-          const c = document.createElement('canvas');
-          c.width = w; c.height = h;
-          const ctx = c.getContext('2d');
-          ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
-          ctx.drawImage(img, 0, 0, w, h);
-          src = c.toDataURL('image/jpeg', 0.85);
-        }
-        exec('insertHTML', `<img src="${src}" width="${w}" height="${h}" alt="">`);
-      };
-      img.onerror = () => toast('이미지를 읽을 수 없습니다.');
-      img.src = reader.result;
+    const range = savedRange && savedRange.cloneRange(); // 올리는 동안 커서가 움직여도 원래 자리에 넣는다
+    const put = (src, w, h) => {
+      if (!state.editing || !$('#edBody')) { toast('편집을 마쳐서 이미지를 넣지 못했습니다.'); return; }
+      savedRange = range;
+      exec('insertHTML', `<img src="${src}" width="${w}" height="${h}" alt="">`);
     };
-    reader.readAsDataURL(file);
+    try {
+      if (config.images && currentUser && navigator.onLine !== false) {
+        const r = await shrinkImage(file, 1600, 1.5 * 1024 * 1024);
+        toast('이미지를 올리는 중…');
+        try {
+          put(await uploadImage(r.blob), r.w, r.h);
+          return;
+        } catch (e) {
+          if (e.status === 413 || e.status === 400) { toast(e.message); return; }
+          toast('이미지 저장소에 올리지 못해 note 안에 넣었습니다.');
+        }
+      }
+      const r = await shrinkImage(file, 1200, 400 * 1024);
+      put(r.dataUrl, r.w, r.h);
+    } catch (e) {
+      toast(e.message || '이미지를 읽을 수 없습니다.');
+    }
   }
 
+  /* ---------- 표 편집 ----------
+     행·열 추가(위/아래/왼쪽/오른쪽)·삭제, 열 너비 같게.
+     열 너비는 <colgroup><col style="width:N%">로 저장한다 (칸 경계를 끌어서 조절 → setupColResize) */
+  const colsOf = (table) => { const cg = table.querySelector(':scope > colgroup'); return cg ? [...cg.children] : null; };
+  // 열을 넣거나 뺄 때 colgroup도 맞춘다. 넣을 때는 옆 열의 너비를 반으로 나눠 준다
+  function colgroupInsert(table, at, src) {
+    const cols = colsOf(table);
+    if (!cols) return;
+    const ref = cols[src] || cols[cols.length - 1];
+    const w = parseFloat(ref.style.width) || 100 / (cols.length + 1);
+    ref.style.width = (w / 2).toFixed(1) + '%';
+    const c = document.createElement('col'); c.style.width = (w / 2).toFixed(1) + '%';
+    if (at >= cols.length) table.querySelector(':scope > colgroup').appendChild(c); else cols[at].before(c);
+  }
+  function colgroupRemove(table, idx) {
+    const cols = colsOf(table);
+    if (!cols || !cols[idx]) return;
+    const w = parseFloat(cols[idx].style.width) || 0;
+    const nb = cols[idx + 1] || cols[idx - 1];
+    if (nb) nb.style.width = ((parseFloat(nb.style.width) || 0) + w).toFixed(1) + '%';
+    cols[idx].remove();
+  }
   function tableOp(op) {
     const cell = selClosest('td,th');
     if (!cell) return;
     const tr = cell.parentElement, table = cell.closest('table'), idx = cell.cellIndex;
-    if (op === 'rowAdd') {
+    const newRow = () => {
       const row = document.createElement('tr');
       for (let i = 0; i < tr.cells.length; i++) { const td = document.createElement('td'); td.innerHTML = '<br>'; row.appendChild(td); }
-      tr.after(row);
-    } else if (op === 'colAdd') {
+      return row;
+    };
+    const addCol = (at) => {
       for (const row of table.rows) {
-        const ref = row.cells[idx];
+        const ref = row.cells[Math.min(at, row.cells.length - 1)];
         const c = document.createElement(ref && ref.tagName === 'TH' ? 'th' : 'td');
         c.innerHTML = '<br>';
-        if (ref) ref.after(c); else row.appendChild(c);
+        if (!ref) row.appendChild(c); else if (at >= row.cells.length) ref.after(c); else ref.before(c);
       }
-    } else if (op === 'rowDel') {
-      if (table.rows.length <= 1) table.remove(); else tr.remove();
-    } else if (op === 'colDel') {
-      if (tr.cells.length <= 1) table.remove(); else [...table.rows].forEach((row) => row.cells[idx] && row.cells[idx].remove());
-    } else if (op === 'tableDel') {
-      table.remove();
-    }
+      colgroupInsert(table, at, idx);
+    };
+    if (op === 'rowAdd') tr.after(newRow());
+    else if (op === 'rowAbove') tr.before(newRow());
+    else if (op === 'colAdd') addCol(idx + 1);
+    else if (op === 'colLeft') addCol(idx);
+    else if (op === 'rowDel') { if (table.rows.length <= 1) table.remove(); else tr.remove(); }
+    else if (op === 'colDel') {
+      if (tr.cells.length <= 1) table.remove();
+      else { [...table.rows].forEach((row) => row.cells[idx] && row.cells[idx].remove()); colgroupRemove(table, idx); }
+    } else if (op === 'colEven') { const cg = table.querySelector(':scope > colgroup'); if (cg) cg.remove(); }
+    else if (op === 'tableDel') table.remove();
     afterEdit();
   }
+
+  /* 표 열 너비 조절: 칸의 오른쪽 경계(±4px)에 마우스를 올리면 커서가 바뀌고, 끌면 그 열과 오른쪽 열의 너비를 나눠 가진다.
+     칸 합치기(colspan)가 있는 표는 열 위치가 어긋나서 지원하지 않는다. */
+  function colEdgeAt(e) {
+    const cell = e.target.closest && e.target.closest('#edBody td, #edBody th');
+    if (!cell) return null;
+    const table = cell.closest('table');
+    if (table.querySelector('[colspan]')) return null;
+    const r = cell.getBoundingClientRect();
+    const row = cell.parentElement;
+    let i = cell.cellIndex;
+    if (Math.abs(e.clientX - r.left) <= 4 && i > 0) i -= 1;           // 왼쪽 경계 = 왼쪽 칸의 오른쪽 경계
+    else if (Math.abs(e.clientX - r.right) > 4) return null;
+    if (i >= row.cells.length - 1) return null;                         // 맨 오른쪽 경계는 표 너비라 조절하지 않는다
+    return { table, i };
+  }
+  function ensureColgroup(table) {
+    let cg = table.querySelector(':scope > colgroup');
+    const first = table.rows[0];
+    if (cg && cg.children.length === first.cells.length) return [...cg.children];
+    if (cg) cg.remove();
+    const tw = table.getBoundingClientRect().width;
+    cg = document.createElement('colgroup');
+    [...first.cells].forEach((c) => { const col = document.createElement('col'); col.style.width = (c.getBoundingClientRect().width / tw * 100).toFixed(1) + '%'; cg.appendChild(col); });
+    table.prepend(cg);
+    return [...cg.children];
+  }
+  document.addEventListener('pointermove', (e) => {
+    const b = $('#edBody');
+    if (!b || !state.editing || document.body.classList.contains('col-resizing')) return;
+    b.classList.toggle('col-hover', !!colEdgeAt(e));
+  });
+  document.addEventListener('pointerdown', (e) => {
+    if (!state.editing || e.button !== 0) return;
+    const hit = colEdgeAt(e);
+    if (!hit) return;
+    e.preventDefault();
+    const cols = ensureColgroup(hit.table);
+    const a = cols[hit.i], bcol = cols[hit.i + 1];
+    const wa = parseFloat(a.style.width), wb = parseFloat(bcol.style.width);
+    const tw = hit.table.getBoundingClientRect().width, x0 = e.clientX;
+    document.body.classList.add('col-resizing');
+    const move = (ev) => {
+      const d = (ev.clientX - x0) / tw * 100;
+      const na = Math.min(wa + wb - 3, Math.max(3, wa + d));
+      a.style.width = na.toFixed(1) + '%';
+      bcol.style.width = (wa + wb - na).toFixed(1) + '%';
+    };
+    const up = () => {
+      document.removeEventListener('pointermove', move);
+      document.removeEventListener('pointerup', up);
+      document.body.classList.remove('col-resizing');
+      afterEdit();
+    };
+    document.addEventListener('pointermove', move);
+    document.addEventListener('pointerup', up);
+  }, true);
 
   function openPop(kind, btn) {
     const pop = $('#pop');
@@ -2102,15 +2730,8 @@
     $('#pop').hidden = true;
     switch (cmd) {
       case 'color': case 'highlight': openPop(cmd, btn); break;
-      case 'checklist': toggleChecklist(); break;
       case 'sizeUp': sizeStep(1); break;
       case 'sizeDown': sizeStep(-1); break;
-      case 'insertUnorderedList': {
-        restoreRange();
-        const cl = selClosest('ul.checklist');
-        if (cl) { cl.classList.remove('checklist'); afterEdit(); } else exec(cmd);
-        break;
-      }
       case 'link': insertLink(); break;
       case 'image': $('#imgFile').click(); break;
       case 'table': {
@@ -2120,7 +2741,7 @@
       }
       case 'hr': exec('insertHorizontalRule'); break;
       case 'pagebreak': exec('insertHTML', '<div class="pb"></div><p><br></p>'); break;
-      case 'rowAdd': case 'colAdd': case 'rowDel': case 'colDel': case 'tableDel': tableOp(cmd); break;
+      case 'rowAdd': case 'rowAbove': case 'colAdd': case 'colLeft': case 'rowDel': case 'colDel': case 'colEven': case 'tableDel': tableOp(cmd); break;
       default: exec(cmd);
     }
   }
@@ -2131,7 +2752,7 @@
     const n = current();
     if (!n || !editorOpen()) return false;
     const d = draft();
-    return d.title !== n.title || canon(d.html) !== n.html || d.margin !== n.margin || d.lineHeight !== n.lineHeight;
+    return d.title !== n.title || canon(d.html) !== n.html || d.margin !== n.margin || d.lineHeight !== n.lineHeight || !sameMeta(d, pageMeta(n));
   }
   // 편집 중이면 버릴지 확인한다. 계속 진행해도 되면 true.
   async function leaveEdit() {
@@ -2146,7 +2767,7 @@
     $('#pop').hidden = true;
   }
   function beginEdit(n) {
-    Object.assign(state, { editing: true, edit: { title: n.title, html: n.html, margin: n.margin, lineHeight: n.lineHeight }, tab: 'write' });
+    Object.assign(state, { editing: true, edit: { title: n.title, html: n.html, margin: n.margin, lineHeight: n.lineHeight, ...pageMeta(n) }, tab: 'write' });
     if (state.mode === 'md') enterMd(n.html); else state.md = null;
   }
 
@@ -2175,7 +2796,7 @@
   async function newNote(groupId = null) {
     if (!(await leaveEdit())) return;
     const now = Date.now();
-    const n = { id: uid(), title: '', html: '', layout: 'blank', pinned: false, groupId, margin: 'normal', lineHeight: DEFAULT_LH, createdAt: now, updatedAt: now }; // 새 문서는 빈 A4
+    const n = { id: uid(), title: '', html: '', layout: 'blank', pinned: false, groupId, margin: 'normal', lineHeight: DEFAULT_LH, header: '', footer: null, pageNum: 'total', createdAt: now, updatedAt: now, deletedAt: null }; // 새 문서는 빈 A4
     notes.unshift(n); // 해당 구역의 맨 위
     expandGroupOf(n);
     state.view = 'note';
@@ -2203,7 +2824,7 @@
       if (!stay) { if ($('#edTitle')) $('#edTitle').focus(); else focusEditor(); }
       return;
     }
-    Object.assign(n, { title: d.title, html: canon(d.html), margin: d.margin, lineHeight: d.lineHeight, updatedAt: Date.now() });
+    Object.assign(n, { title: d.title, html: canon(d.html), margin: d.margin, lineHeight: d.lineHeight, ...pageMeta(d), updatedAt: Date.now() });
     if (stay) {
       state.isNew = false; // 한 번 저장했으니 취소해도 문서는 남는다
       state.edit = { ...state.edit, title: d.title, html: d.html };
@@ -2221,12 +2842,18 @@
 
   async function cancelEdit() { if (await leaveEdit()) render(); }
 
-  async function removeNote(id = state.selectedId) {
+  /* ---------- 휴지통 ----------
+     삭제하면 바로 지우지 않고 휴지통으로 옮긴다(deletedAt에 시각 기록). 30일 안에는 되살릴 수 있고,
+     30일이 지나면 서버의 정리 작업(매일)과 화면(로그인할 때)이 완전히 지운다. */
+  function removeNote(id = state.selectedId) {
     const n = notes.find((x) => x.id === id);
-    if (!n || !(await ask({ message: `"${noteName(n)}" note를 삭제할까요?\n삭제하면 되돌릴 수 없습니다.`, ok: '삭제', danger: true }))) return;
+    if (!n) return;
     const isCurrent = n.id === state.selectedId;
     const list = visible(), idx = list.indexOf(n);
-    notes = notes.filter((x) => x.id !== n.id);
+    const pos = notes.indexOf(n);
+    notes.splice(pos, 1);
+    n.deletedAt = Date.now();
+    trash.unshift(n);
     if (isCurrent) {
       if (state.editing) endEdit();
       const next = list[idx + 1] || list[idx - 1];
@@ -2237,20 +2864,306 @@
     } else {
       persist(); renderSidebar();
     }
-    toast('삭제했습니다.');
+    toast('휴지통으로 옮겼습니다.', { label: '되돌리기', act: () => restoreNote(n.id, pos) });
+  }
+  // 휴지통에서 꺼내기. pos를 주면(방금 지운 것 되돌리기) 원래 자리로, 아니면 목록 맨 위로
+  function restoreNote(id, pos = null) {
+    const n = trash.find((x) => x.id === id);
+    if (!n) return;
+    trash = trash.filter((x) => x !== n);
+    n.deletedAt = null;
+    if (n.groupId && !groups.some((g) => g.id === n.groupId)) n.groupId = null; // 그사이 그룹이 지워졌으면 그룹 없음으로
+    if (pos !== null && pos <= notes.length) notes.splice(pos, 0, n);
+    else if (n.pinned) notes.unshift(n);
+    else { const first = notes.findIndex((x) => !x.pinned); notes.splice(first < 0 ? notes.length : first, 0, n); }
+    if (state.trashSel === id) state.trashSel = null;
+    persist();
+    if (state.view === 'trash') render(); else renderSidebar();
+    toast(`"${noteName(n)}" note를 되살렸습니다.`);
+  }
+  async function purgeNote(id) {
+    const n = trash.find((x) => x.id === id);
+    if (!n || !(await ask({ message: `"${noteName(n)}" note를 완전히 삭제할까요?\n버전 기록과 공유 링크도 함께 지워지고, 되돌릴 수 없습니다.`, ok: '완전히 삭제', danger: true }))) return;
+    trash = trash.filter((x) => x !== n);
+    if (state.trashSel === id) state.trashSel = null;
+    persist(); render();
+    toast('완전히 삭제했습니다.');
+  }
+  async function emptyTrash() {
+    if (!trash.length) return;
+    if (!(await ask({ message: `휴지통의 notes ${trash.length}개를 모두 완전히 삭제할까요?\n되돌릴 수 없습니다.`, ok: '휴지통 비우기', danger: true }))) return;
+    trash = [];
+    state.trashSel = null;
+    persist(); render();
+    toast('휴지통을 비웠습니다.');
+  }
+  // 30일 지난 것은 완전히 지운다 (서버의 매일 정리 작업과 같은 기준)
+  function purgeExpiredTrash() {
+    const cut = Date.now() - TRASH_DAYS * DAY_MS;
+    const before = trash.length;
+    trash = trash.filter((n) => n.deletedAt > cut);
+    return before - trash.length;
+  }
+  const daysLeft = (n) => Math.max(0, Math.ceil((n.deletedAt + TRASH_DAYS * DAY_MS - Date.now()) / DAY_MS));
+
+  function renderTrash() {
+    const sel = trash.find((n) => n.id === state.trashSel) || null;
+    $('#main').innerHTML = `
+      <div class="toolbar">${backBtn}<span class="tb-title">휴지통</span>
+        <span class="info">${trash.length ? `notes ${trash.length}개` : ''}</span>
+        <div class="spacer"></div>
+        ${sel ? `<button class="btn" data-trash-restore="${esc(sel.id)}">${ICON.restore}<span class="btn-label">되살리기</span></button>
+          <button class="btn danger" data-trash-purge="${esc(sel.id)}">완전히 삭제</button>` : ''}
+        ${trash.length ? '<button class="btn danger" data-act="emptyTrash">휴지통 비우기</button>' : ''}
+      </div>
+      <div class="trash">
+        <div class="trash-list">
+          <div class="trash-note">지운 notes는 ${TRASH_DAYS}일 동안 여기에 보관된 뒤 완전히 삭제됩니다. 눌러서 내용을 확인하고 되살릴 수 있습니다.</div>
+          ${trash.map((n) => `
+            <div class="trash-item${sel === n ? ' active' : ''}" data-trash-sel="${esc(n.id)}" role="button" tabindex="0">
+              <span class="tt"><b>${esc(noteName(n))}</b><span>${rel(n.deletedAt)} 삭제 · ${daysLeft(n)}일 뒤 완전히 삭제</span></span>
+              <button class="icon-btn" data-trash-restore="${esc(n.id)}" title="되살리기" aria-label="되살리기">${ICON.restore}</button>
+            </div>`).join('') || '<div class="list-empty">휴지통이 비어 있습니다.</div>'}
+        </div>
+        <div class="desk">${sel ? '<div class="sheets" id="sheets"></div>' : '<div class="empty blank-state" style="height:100%;display:grid;place-items:center"><p>휴지통 목록에서 note를 고르면 내용을 볼 수 있습니다.</p></div>'}</div>
+      </div>`;
+    if (sel) {
+      const blank = sel.layout === 'blank';
+      renderSheets($('#sheets'), paginate(docHtml(sel), blank, sel).pages, footLabel(sel), blank, sel);
+      fit();
+    }
+    updateAccount();
   }
 
+  let shareNote = null; // 공유 링크로 연 화면의 note (출력할 때 씀)
   function buildPrint() {
     const root = $('#printRoot');
-    const n = state.editing && editorOpen() ? draft() : current();
+    const n = shareNote || (state.editing && editorOpen() ? draft() : current());
     if (!n) { root.innerHTML = ''; printTitle = null; return; }
     const blank = n.layout === 'blank';
     renderSheets(root, paginate(docHtml(n), blank, n).pages, footLabel(n), blank, n);
     printTitle = noteName(n);
   }
 
-  function exportNotes() {
-    const blob = new Blob([JSON.stringify({ app: 'knotes', version: 2, groups, notes }, null, 2)], { type: 'application/json' });
+  /* PDF 저장: 브라우저의 인쇄 창에서 "PDF로 저장"을 고르면 화면과 같은 A4 그대로 저장된다.
+     (따로 PDF 라이브러리를 넣으면 한글 글꼴을 함께 실어야 해서 수 MB가 늘어난다) */
+  function savePdf() {
+    toast('인쇄 창의 "대상(프린터)"에서 "PDF로 저장"을 고르세요.');
+    setTimeout(() => window.print(), 60);
+  }
+
+  // A4 미리보기를 작은 창 너비에 맞춘다 (버전 기록 미리보기)
+  function fitInto(sheets) {
+    const box = sheets.parentElement;
+    const cs = getComputedStyle(box);
+    const avail = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    if (avail > 0) sheets.style.zoom = Math.min(1, avail / SHEET_W);
+  }
+
+  /* ---------- 버전 기록 ----------
+     저장할 때 서버가 덮어쓰기 전 내용을 남겨 둔다 (10분에 한 번, note마다 최근 20개).
+     예전 버전을 골라 A4로 미리 보고 되돌릴 수 있다. 되돌리기 직전 내용도 기록에 남으므로 되돌린 것을 다시 되돌릴 수 있다. */
+  async function openHistory() {
+    const n = current();
+    if (!n || state.editing) return;
+    const id = n.id;
+    let versions = [], sel = 'now', seq = 0;
+    openModal({
+      title: '버전 기록', width: 1060, kind: 'history',
+      body: `<div class="hist">
+        <div class="hist-list" id="histList"><div class="hist-empty">불러오는 중…</div></div>
+        <div class="hist-view"><div class="sheets" id="histSheets"></div></div></div>`,
+      foot: '<span class="hint" id="histHint">저장할 때 10분에 한 번씩 예전 내용이 남습니다 (최근 20개).</span><button class="btn" data-modal-close>닫기</button><button class="btn primary" data-hist="restore" disabled>이 버전으로 되돌리기</button>',
+      onClick: (t) => {
+        const item = t.closest('[data-hv]');
+        if (item) { select(item.dataset.hv); return; }
+        if (t.closest('[data-hist="restore"]')) restore();
+      },
+    });
+    const show = (note) => {
+      const sheets = $('#histSheets');
+      if (!sheets) return;
+      const blank = note.layout === 'blank';
+      const html = docHtml(note);
+      const r = paginate(html, blank, note);
+      renderSheets(sheets, r.pages, footLabel(note), blank, note);
+      fitInto(sheets);
+      if (r.pending) waitImages(html, () => { if (modalOpen('history') && sel === (note.vid || 'now')) show(note); });
+    };
+    const listHtml = () => {
+      const cur = notes.find((x) => x.id === id) || n;
+      const item = (key, head, sub) => `<button class="hist-item${sel === key ? ' active' : ''}" data-hv="${key}">${head}<span>${sub}</span></button>`;
+      return item('now', '<b>현재</b>', esc(new Date(cur.updatedAt).toLocaleString('ko-KR')))
+        + versions.map((v) => item(String(v.id), `<b>${esc(new Date(v.savedAt).toLocaleString('ko-KR', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }))}</b>`,
+          esc([v.title, v.preview].filter(Boolean).join(' — ') || '빈 문서')))
+          .join('')
+        + (versions.length ? '' : '<div class="hist-empty">아직 남은 기록이 없습니다.<br>내용을 고쳐 저장하면 이전 내용이 여기에 남습니다.</div>');
+    };
+    async function select(key) {
+      sel = key;
+      const my = ++seq;
+      $('#histList').innerHTML = listHtml();
+      const btn = $('#modalFoot [data-hist="restore"]');
+      btn.disabled = true;
+      const cur = notes.find((x) => x.id === id);
+      if (!cur) { closeModal(); return; }
+      if (key === 'now') { show(cur); return; }
+      try {
+        const v = await api('GET', `/api/notes/${encodeURIComponent(id)}/versions/${encodeURIComponent(key)}`);
+        if (my !== seq || !modalOpen('history')) return;
+        const note = sanitizeNote({ ...cur, title: v.title, html: v.html, margin: v.margin, lineHeight: v.lineHeight, updatedAt: v.savedAt });
+        note.vid = key;
+        show(note);
+        btn.disabled = false;
+      } catch (e) { toast(e.message || '기록을 불러오지 못했습니다.'); }
+    }
+    async function restore() {
+      const cur = notes.find((x) => x.id === id);
+      if (!cur || sel === 'now') return;
+      if (!(await ask({ message: '이 버전으로 되돌릴까요?\n지금 내용은 버전 기록에 남아서 다시 되돌릴 수 있습니다.', ok: '되돌리기' }))) return;
+      try {
+        await flushSync(); // 지금 내용이 먼저 서버에 있어야 기록으로 남는다
+        const v = await api('GET', `/api/notes/${encodeURIComponent(id)}/versions/${encodeURIComponent(sel)}`);
+        const clean = sanitizeNote({ ...cur, title: v.title, html: v.html, margin: v.margin, lineHeight: v.lineHeight });
+        Object.assign(cur, { title: clean.title, html: clean.html, margin: clean.margin, lineHeight: clean.lineHeight, updatedAt: Date.now() });
+        sync.snapshot.add(id); // 덮어쓰기 전 내용을 꼭 기록에 남기라고 서버에 알린다
+        persist();
+        closeModal();
+        render();
+        toast('예전 버전으로 되돌렸습니다.');
+      } catch (e) { toast(e.message || '되돌리지 못했습니다.'); }
+    }
+    select('now');
+    try {
+      try { await flushSync(); } catch (e) {}
+      const r = await api('GET', `/api/notes/${encodeURIComponent(id)}/versions`);
+      if (!modalOpen('history')) return;
+      versions = r.versions || [];
+      $('#histList').innerHTML = listHtml();
+    } catch (e) {
+      if (!modalOpen('history')) return;
+      versions = [];
+      $('#histList').innerHTML = listHtml().replace(/<div class="hist-empty">[\s\S]*$/, '') + `<div class="hist-empty">${esc(e.offline ? '오프라인이라 기록을 불러올 수 없습니다.' : e.message || '기록을 불러오지 못했습니다.')}</div>`;
+    }
+  }
+
+  /* ---------- 공유 링크 ----------
+     링크를 아는 사람은 로그인 없이 읽기 전용으로 볼 수 있다 (/s/<추측할 수 없는 32자>).
+     note를 고치면 링크로 보는 내용도 바로 바뀐다. 링크 끊기를 누르거나 휴지통에 넣으면 더는 열리지 않는다. */
+  async function openShare() {
+    const n = current();
+    if (!n || state.editing) return;
+    const id = n.id, base = `/api/notes/${encodeURIComponent(id)}/share`;
+    let token = null, busy = false;
+    const link = () => location.origin + '/s/' + token;
+    const draw = () => {
+      const b = $('#modalBody');
+      if (!b || !modalOpen('share')) return;
+      if (!token) {
+        b.innerHTML = `<p class="lead">링크를 만들면, 링크를 아는 사람은 로그인 없이 이 note를 <b>읽기 전용</b>으로 볼 수 있습니다.
+          note를 고치면 링크로 보는 내용도 바로 바뀝니다.</p>`;
+        setModalFoot('<span class="hint"></span><button class="btn" data-modal-close>닫기</button><button class="btn primary" data-sh="create">링크 만들기</button>');
+      } else {
+        b.innerHTML = `<p class="lead">링크를 아는 사람은 누구나 볼 수 있습니다. 더 공유하고 싶지 않으면 링크를 끊으세요.</p>
+          <div class="share-link"><input class="field" id="shareUrl" readonly value="${esc(link())}" aria-label="공유 링크">
+          <button class="btn primary" data-sh="copy">복사</button><button class="btn" data-sh="open">열기</button></div>`;
+        setModalFoot('<span class="hint">휴지통에 넣어도 링크가 끊깁니다.</span><button class="btn danger" data-sh="revoke">링크 끊기</button><button class="btn" data-modal-close>닫기</button>');
+        $('#shareUrl').addEventListener('focus', (e) => e.target.select());
+      }
+    };
+    const run = async (fn) => {
+      if (busy) return;
+      busy = true;
+      try { await fn(); } catch (e) { toast(e.offline ? '오프라인에서는 공유 링크를 바꿀 수 없습니다.' : e.message || '처리하지 못했습니다.'); }
+      finally { busy = false; draw(); }
+    };
+    openModal({
+      title: '공유 — ' + noteName(n), width: 480, kind: 'share',
+      body: '<p class="lead">확인하는 중…</p>',
+      onClick: (t) => {
+        const b = t.closest('[data-sh]');
+        if (!b) return;
+        const act = b.dataset.sh;
+        if (act === 'create') run(async () => { await flushSync(); token = (await api('POST', base, {})).token; });
+        if (act === 'revoke') run(async () => {
+          if (!(await ask({ message: '공유 링크를 끊을까요?\n이 링크로는 더 이상 볼 수 없습니다. 다시 만들면 새 주소가 됩니다.', ok: '링크 끊기', danger: true }))) return;
+          await api('DELETE', base); token = null; toast('공유 링크를 끊었습니다.');
+        });
+        if (act === 'copy') copyText(link()).then((ok) => toast(ok ? '링크를 복사했습니다.' : '복사하지 못했습니다. 링크를 직접 선택해 복사하세요.'));
+        if (act === 'open') window.open(link(), '_blank', 'noopener');
+      },
+    });
+    setModalFoot('');
+    run(async () => { token = (await api('GET', base)).token; });
+  }
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); return true; } catch (e) {}
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) {}
+    ta.remove();
+    return ok;
+  }
+
+  /* ---------- 공유 링크로 연 화면 (/s/<token>) ----------
+     로그인하지 않은 사람도 보는 읽기 전용 화면. 같은 index.html을 쓰고 앱 화면 대신 이것만 보여 준다. */
+  async function openSharePage(token) {
+    document.body.classList.add('share-mode');
+    document.body.classList.remove('locked'); // 출력(beforeprint)이 잠금 화면으로 보지 않게
+    const page = $('#sharePage');
+    page.hidden = false;
+    page.innerHTML = '<div class="share-msg">불러오는 중…</div>';
+    let n;
+    try {
+      const r = await api('GET', '/api/public/share/' + encodeURIComponent(token));
+      n = sanitizeNote({ id: 'shared', ...r.note });
+    } catch (e) {
+      page.innerHTML = `<div class="share-msg"><p><b>${e.status === 404 ? '열 수 없는 링크입니다.' : '불러오지 못했습니다.'}</b></p><p>${esc(e.status === 404 ? '링크가 끊겼거나, note가 삭제되었습니다.' : e.message || '')}</p></div>`;
+      return;
+    }
+    shareNote = n;
+    document.title = noteName(n) + ' — Notes';
+    page.innerHTML = `
+      <div class="toolbar"><span class="tb-title">${esc(noteName(n))}</span>
+        <span class="info">읽기 전용 · ${esc(fmtDate(n.updatedAt))}</span>
+        <div class="spacer"></div>
+        <button class="btn" data-share-act="pdf">PDF</button>
+        <button class="btn primary" data-share-act="print" aria-label="출력">${ICON.print}<span class="btn-label">출력</span></button></div>
+      <div class="workspace"><div class="desk"><div class="sheets" id="shareSheets"></div></div></div>`;
+    const draw = (retry) => {
+      const blank = n.layout === 'blank';
+      const html = docHtml(n);
+      const r = paginate(html, blank, n);
+      renderSheets($('#shareSheets'), r.pages, footLabel(n), blank, n);
+      fit();
+      if (r.pending && !retry) waitImages(html, () => draw(true));
+    };
+    draw();
+    page.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-share-act]');
+      if (!b) return;
+      if (b.dataset.shareAct === 'pdf') savePdf(); else window.print();
+    });
+  }
+
+  // 백업 파일 하나로 완전하도록, 이미지 저장소(/img/...)의 이미지는 파일 안에 data: 주소로 넣는다
+  const IMG_URL_RE = /\/img\/[A-Za-z0-9_-]{20,40}/g;
+  async function embedImages(list) {
+    const urls = new Set();
+    list.forEach((n) => (n.html.match(IMG_URL_RE) || []).forEach((u) => urls.add(u)));
+    if (!urls.size) return list;
+    toast(`이미지 ${urls.size}개를 백업 파일에 넣는 중…`);
+    const map = new Map();
+    await Promise.all([...urls].map(async (u) => {
+      try { const r = await fetch(u); if (r.ok) map.set(u, await readDataUrl(await r.blob())); } catch (e) {}
+    }));
+    return list.map((n) => ({ ...n, html: n.html.replace(IMG_URL_RE, (u) => map.get(u) || u) }));
+  }
+  async function exportNotes() {
+    const list = await embedImages(notes.filter((n) => !(state.isNew && n.id === state.selectedId)));
+    const blob = new Blob([JSON.stringify({ app: 'knotes', version: 2, groups, notes: list }, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     const d = new Date();
     a.href = URL.createObjectURL(blob);
@@ -2315,11 +3228,21 @@
     dlgResolve(okPressed ? (input ? $('#dlgInput').value : true) : (input ? null : false));
   }
 
-  function toast(msg) {
+  // action: { label, act } 을 주면 토스트 안에 버튼(예: 되돌리기)을 넣고 조금 더 오래 보여 준다
+  function toast(msg, action = null) {
     const t = $('#toast');
-    t.textContent = msg; t.classList.add('show');
+    t.textContent = msg;
+    t.classList.toggle('has-action', !!action);
+    if (action) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = action.label;
+      b.addEventListener('click', () => { t.classList.remove('show', 'has-action'); action.act(); });
+      t.appendChild(b);
+    }
+    t.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+    toastTimer = setTimeout(() => t.classList.remove('show', 'has-action'), action ? 6000 : 2600);
   }
 
   /* ---------- Theme ---------- */
@@ -2364,10 +3287,12 @@
     if (it && it.act) it.act();
   });
   $('#newGroupBtn').addEventListener('click', () => newGroup());
+  $('#trashBtn').addEventListener('click', () => { state.trashSel = null; goView('trash'); });
   noteList.addEventListener('keydown', (e) => {
     const head = e.target.closest('[data-ghead]');
     if (head && e.target === head && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); toggleGroup(head.dataset.ghead); return; }
     const c = e.target.closest('.note-item[data-id]');
+    if (c && e.target === c && e.key === 'Delete') { e.preventDefault(); removeNote(c.dataset.id); return; } // Delete: 휴지통으로
     if (c && e.target === c && e.key === ' ') { e.preventDefault(); select(c.dataset.id); }
     if (c && e.target === c && e.key === 'Enter') { // Enter: 열고 바로 편집
       e.preventDefault(); e.stopPropagation();
@@ -2433,6 +3358,13 @@
     if (f) return onFmt(f.dataset.fmt, f);
     const go = e.target.closest('[data-goto]');
     if (go) { const h = document.getElementById(go.dataset.goto); if (h) h.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+    // 휴지통 화면
+    const tr = e.target.closest('[data-trash-restore]');
+    if (tr) return restoreNote(tr.dataset.trashRestore);
+    const tp = e.target.closest('[data-trash-purge]');
+    if (tp) return purgeNote(tp.dataset.trashPurge);
+    const ts = e.target.closest('[data-trash-sel]');
+    if (ts) { state.trashSel = ts.dataset.trashSel; renderTrash(); return; }
     const a = e.target.closest('[data-act]');
     if (!a) return;
     ({
@@ -2440,8 +3372,13 @@
       edit: startEdit,
       save: saveEdit,
       cancel: cancelEdit,
-      delete: removeNote,
+      delete: () => removeNote(),
       print: () => window.print(),
+      pdf: savePdf,
+      history: openHistory,
+      share: openShare,
+      page: openPageSetup,
+      emptyTrash,
       mdpb: insertMdPageBreak,
       back: async () => { if (await leaveEdit()) { document.body.classList.remove('show-detail'); render(); } },
     })[a.dataset.act]?.();
@@ -2481,8 +3418,122 @@
     return r;
   }
   // 본문 안의 이미지를 끌어 옮길 때: 브라우저가 이미지를 "파일"로도 넘겨줘서 복사본이 생기던 문제를 막고 직접 옮긴다
+  /* ---------- 이미지 크기조절 ----------
+     편집 중 이미지를 누르면 테두리와 모서리 손잡이, 크기 막대(25/50/75/100%, 원래 크기, 삭제)가 뜬다.
+     손잡이를 끌면 비율을 유지한 채 너비가 바뀌고, 너비는 본문 너비 대비 %(5~100)로 img의 style에 저장된다.
+     표시 상자는 확대/축소(zoom)된 용지 밖(body)에 fixed로 띄우고, 화면 좌표(getBoundingClientRect)로 위치를 맞춘다. */
+  const imgSel = $('#imgSel');
+  var selImg = null; // var: renderMain이 이 줄보다 먼저 hideImgSel을 불러도 오류가 나지 않게
+  // 이미지가 놓인 상자(문단·목록·표 칸)의 내용 너비 (CSS px, zoom 전 값)
+  function imgBoxWidth(img) {
+    const box = img.parentElement;
+    const cs = getComputedStyle(box);
+    return box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  }
+  // 지금 보이는 너비를 %로 (크기를 정한 적 없으면 실제로 보이는 비율을 계산)
+  const curImgPct = (img) => imgWidthPct(img) || Math.min(100, Math.round(img.offsetWidth / Math.max(1, imgBoxWidth(img)) * 100));
+  function placeImgSel() {
+    if (!selImg) return;
+    const b = $('#edBody');
+    if (!selImg.isConnected || !b || !b.contains(selImg)) { hideImgSel(); return; }
+    const r = selImg.getBoundingClientRect();
+    Object.assign(imgSel.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+    imgSel.classList.toggle('below', r.top < 120); // 화면 위쪽에 붙어 있으면 막대를 아래로
+    const pct = curImgPct(selImg), set = imgWidthPct(selImg);
+    $('#imgPct').textContent = pct + '%';
+    imgSel.querySelectorAll('[data-imgw]').forEach((btn) => btn.classList.toggle('on', btn.dataset.imgw === String(set) || (btn.dataset.imgw === '0' && !set)));
+  }
+  function showImgSel(img) {
+    selImg = img;
+    imgSel.hidden = false;
+    placeImgSel();
+    // 브라우저 기본 선택(파란 덧칠)을 없애고 커서를 이미지 바로 뒤에 둔다 → 이어서 치는 글자는 이미지 뒤에 들어간다
+    requestAnimationFrame(() => {
+      if (selImg !== img) return;
+      const r = document.createRange();
+      r.setStartAfter(img);
+      r.collapse(true);
+      const s = getSelection();
+      s.removeAllRanges();
+      s.addRange(r);
+    });
+  }
+  function hideImgSel() { selImg = null; document.getElementById('imgSel').hidden = true; }
+  function setImgWidth(img, pct) {
+    if (pct) img.style.width = pct + '%'; else img.style.removeProperty('width');
+    if (!img.getAttribute('style')) img.removeAttribute('style');
+  }
+  function imgChanged() { schedulePreview(); placeImgSel(); }
+
+  // 편집 중인 이미지를 누르면 선택, 그 밖(사이드바 포함)을 누르면 해제. 크기 상자 안은 그대로 둔다
+  document.addEventListener('pointerdown', (e) => {
+    if (imgSel.contains(e.target)) return;
+    const img = state.editing && e.target.closest && e.target.closest('#edBody img');
+    if (img) showImgSel(img); else if (selImg) hideImgSel();
+  });
+  // 크기 막대 버튼
+  $('#imgBar').addEventListener('mousedown', (e) => e.preventDefault()); // 편집기 초점·선택을 잃지 않게
+  $('#imgBar').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-imgw]');
+    if (!btn || !selImg) return;
+    if (btn.dataset.imgw === 'del') { removeSelImg(); return; }
+    setImgWidth(selImg, parseInt(btn.dataset.imgw, 10));
+    imgChanged();
+  });
+  function removeSelImg() {
+    const img = selImg;
+    hideImgSel();
+    // 편집기의 삭제 명령으로 지워서 Ctrl+Z로 되돌릴 수 있게 한다
+    $('#edBody').focus({ preventScroll: true });
+    const r = document.createRange();
+    r.selectNode(img);
+    const s = getSelection();
+    s.removeAllRanges();
+    s.addRange(r);
+    savedRange = r.cloneRange();
+    exec('delete');
+  }
+  // 모서리 손잡이 끌기: 오른쪽 손잡이는 오른쪽으로, 왼쪽 손잡이는 왼쪽으로 끌면 커진다
+  imgSel.addEventListener('pointerdown', (e) => {
+    const h = e.target.closest('.h');
+    if (!h || !selImg) return;
+    e.preventDefault();
+    const img = selImg, dir = parseInt(h.dataset.dir, 10);
+    const startX = e.clientX, startW = img.offsetWidth, boxW = Math.max(1, imgBoxWidth(img));
+    const scale = img.getBoundingClientRect().width / Math.max(1, img.offsetWidth) || 1; // 화면 px ÷ CSS px (zoom 보정)
+    h.setPointerCapture(e.pointerId);
+    document.body.classList.add('img-resizing');
+    const move = (ev) => {
+      const w = startW + ((ev.clientX - startX) / scale) * dir;
+      setImgWidth(img, Math.max(5, Math.min(100, Math.round(w / boxW * 100))));
+      placeImgSel();
+    };
+    const up = () => {
+      h.removeEventListener('pointermove', move);
+      h.removeEventListener('pointerup', up);
+      h.removeEventListener('pointercancel', up);
+      document.body.classList.remove('img-resizing');
+      imgChanged();
+    };
+    h.addEventListener('pointermove', move);
+    h.addEventListener('pointerup', up);
+    h.addEventListener('pointercancel', up);
+  });
+  // 스크롤·창 크기·내용이 바뀌면 상자 위치를 다시 맞춘다
+  document.addEventListener('scroll', () => { if (selImg) requestAnimationFrame(placeImgSel); }, true);
+  window.addEventListener('resize', () => { if (selImg) requestAnimationFrame(placeImgSel); });
+  main.addEventListener('input', () => { if (selImg) requestAnimationFrame(placeImgSel); });
+  // 이미지가 선택된 상태: Delete/Backspace=삭제, Esc=선택 해제, 다른 키를 누르면 선택 해제 후 그대로 입력
+  document.addEventListener('keydown', (e) => {
+    if (!selImg || !state.editing) return;
+    if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); e.stopImmediatePropagation(); removeSelImg(); return; }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); hideImgSel(); return; }
+    if (!/^(Shift|Control|Alt|Meta)$/.test(e.key)) hideImgSel();
+  }, true);
+
   let dragImg = null;
   main.addEventListener('dragstart', (e) => {
+    hideImgSel();
     const img = e.target.closest && e.target.closest('#edBody img');
     dragImg = img || null;
     if (img) e.dataTransfer.effectAllowed = 'move';
@@ -2552,49 +3603,214 @@
     e.target.value = '';
   });
 
-  /* 프로필 이미지 올리기
-     고른 사진을 가운데 기준 정사각형으로 자르고 256×256 JPEG로 줄여서(보통 20~40KB)
-     계정의 image 칸에 저장한다. 서버는 형식과 크기(220KB 이하)를 한 번 더 검사한다. */
-  const AVATAR_SIZE = 256;
-  function toAvatarDataUrl(file) {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onerror = () => reject(new Error('이미지를 읽을 수 없습니다.'));
-      reader.onload = () => {
-        const img = new Image();
-        img.onerror = () => reject(new Error('이미지를 읽을 수 없습니다.'));
-        img.onload = () => {
-          const side = Math.min(img.naturalWidth, img.naturalHeight); // 가운데 정사각형
-          const sx = (img.naturalWidth - side) / 2, sy = (img.naturalHeight - side) / 2;
-          const c = document.createElement('canvas');
-          c.width = c.height = AVATAR_SIZE;
-          const ctx = c.getContext('2d');
-          ctx.fillStyle = '#fff'; // 투명한 PNG는 흰 배경으로
-          ctx.fillRect(0, 0, AVATAR_SIZE, AVATAR_SIZE);
-          ctx.imageSmoothingQuality = 'high';
-          ctx.drawImage(img, sx, sy, side, side, 0, 0, AVATAR_SIZE, AVATAR_SIZE);
-          resolve(c.toDataURL('image/jpeg', 0.85));
-        };
-        img.src = reader.result;
-      };
-      reader.readAsDataURL(file);
-    });
+  /* ---------- 공용 창 (modal) ----------
+     openModal({ title, body, foot, width, onClick, onClose, kind })
+     창 안의 버튼 클릭은 onClick(누른 요소, 이벤트)로 넘긴다. Esc·바깥 클릭·닫기 버튼으로 닫힌다. */
+  let modalState = null; // { onClick, onClose, kind }
+  function openModal({ title, body = '', foot = '', width = 440, onClick = null, onClose = null, kind = '' }) {
+    closeModal();
+    const m = $('#modal');
+    m.querySelector('.modal').style.setProperty('--mw', width + 'px');
+    $('#modalTitle').textContent = title;
+    $('#modalBody').innerHTML = body;
+    setModalFoot(foot);
+    m.hidden = false;
+    modalState = { onClick, onClose, kind };
+    closeAcctMenu(); closeCtx(); hideImgSel(); $('#pop').hidden = true;
+    return $('#modalBody');
   }
-  $('#avatarFile').addEventListener('change', async (e) => {
-    const file = e.target.files[0];
-    e.target.value = '';
+  function setModalFoot(html) { $('#modalFoot').innerHTML = html; $('#modalFoot').hidden = !html; }
+  function closeModal() {
+    const m = $('#modal');
+    if (m.hidden) return;
+    m.hidden = true;
+    $('#modalBody').innerHTML = '';
+    const st = modalState; modalState = null;
+    if (st && st.onClose) st.onClose();
+  }
+  const modalOpen = (kind) => !$('#modal').hidden && (!kind || (modalState && modalState.kind === kind));
+  $('#modal').addEventListener('click', (e) => {
+    if (e.target.id === 'modal' || e.target.closest('[data-modal-close]')) { closeModal(); return; }
+    if (modalState && modalState.onClick) modalState.onClick(e.target, e);
+  });
+
+  /* ---------- 프로필 이미지 창 ----------
+     1) 사진 고르기: 끌어다 놓기 · 눌러서 고르기 · Ctrl+V 붙여넣기
+     2) 자르기: 사진을 끌어 위치를 맞추고, 휠·막대로 확대, 90° 회전. 동그라미 안이 결과이고 작은 크기 미리보기를 함께 보여 준다
+     3) 저장: 256×256 JPEG(보통 20~40KB)로 만들어 계정의 image 칸에 저장. 서버가 형식·크기(220KB 이하)를 한 번 더 검사한다 */
+  const AVATAR_SIZE = 256, CROP_V = 260; // 결과 크기, 자르기 화면 크기(px)
+  const crop = { img: null, rot: 0, zoom: 1, ox: 0, oy: 0 };
+  const ICON_UPLOAD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>';
+
+  function openAvatarDialog() {
+    openModal({ title: '프로필 이미지', width: 540, kind: 'avatar', onClick: onAvatarClick });
+    showAvatarDrop();
+  }
+  function showAvatarDrop() {
+    crop.img = null;
+    $('#modalBody').innerHTML = `
+      <div class="drop-zone" id="avDrop" role="button" tabindex="0" data-av="pick">
+        ${ICON_UPLOAD}
+        <strong>사진을 여기로 끌어다 놓으세요</strong>
+        <span>또는 눌러서 고르기 · 복사한 이미지는 Ctrl+V로 붙여넣기</span>
+        <span>PNG · JPG · WEBP · GIF, 15MB 이하</span>
+      </div>`;
+    setModalFoot(`${currentUser.image ? '<button class="btn danger" data-av="remove">지금 이미지 삭제</button>' : ''}<span class="hint"></span><button class="btn" data-modal-close>취소</button>`);
+    $('#avDrop').focus();
+  }
+  function showAvatarCrop() {
+    $('#modalBody').innerHTML = `
+      <div class="crop-wrap">
+        <div class="crop-stage" id="cropStage" title="끌어서 위치 맞추기 · 휠로 확대/축소">
+          <canvas id="cropCanvas" width="${CROP_V * 2}" height="${CROP_V * 2}"></canvas><div class="crop-mask"></div>
+        </div>
+        <div class="crop-side">
+          <div>
+            <div class="crop-ctl" style="margin-bottom:6px">미리보기</div>
+            <div class="crop-previews">
+              <canvas class="pv" width="144" height="144" style="width:72px;height:72px"></canvas>
+              <canvas class="pv" width="80" height="80" style="width:40px;height:40px"></canvas>
+              <canvas class="pv" width="56" height="56" style="width:28px;height:28px"></canvas>
+            </div>
+          </div>
+          <label class="crop-ctl">작게 <input type="range" id="cropZoom" min="1" max="4" step="0.01" value="${crop.zoom}" aria-label="확대"> 크게</label>
+          <div class="crop-btns">
+            <button class="btn small" data-av="rotL" title="왼쪽으로 90° 회전">↺ 회전</button>
+            <button class="btn small" data-av="rotR" title="오른쪽으로 90° 회전">↻ 회전</button>
+            <button class="btn small" data-av="reset">처음대로</button>
+          </div>
+          <p class="lead" style="margin:0">사진을 끌어서 위치를 맞추고 휠이나 막대로 크기를 조절하세요. 동그라미 안이 프로필 이미지가 됩니다.</p>
+        </div>
+      </div>`;
+    setModalFoot('<button class="btn" data-av="pick">다른 사진</button><span class="hint"></span><button class="btn" data-modal-close>취소</button><button class="btn primary" data-av="save">저장</button>');
+    const stage = $('#cropStage');
+    stage.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      stage.setPointerCapture(e.pointerId);
+      stage.classList.add('grabbing');
+      let x = e.clientX, y = e.clientY;
+      const move = (ev) => { crop.ox += ev.clientX - x; crop.oy += ev.clientY - y; x = ev.clientX; y = ev.clientY; refreshCrop(); };
+      const up = () => { stage.classList.remove('grabbing'); stage.removeEventListener('pointermove', move); stage.removeEventListener('pointerup', up); stage.removeEventListener('pointercancel', up); };
+      stage.addEventListener('pointermove', move);
+      stage.addEventListener('pointerup', up);
+      stage.addEventListener('pointercancel', up);
+    });
+    stage.addEventListener('wheel', (e) => { e.preventDefault(); setCropZoom(crop.zoom * Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
+    $('#cropZoom').addEventListener('input', (e) => setCropZoom(parseFloat(e.target.value)));
+    refreshCrop();
+  }
+  // 회전을 반영한 사진 크기, "동그라미를 꽉 채우는" 배율 × 확대 배율
+  const cropDims = () => (crop.rot % 180 ? { w: crop.img.naturalHeight, h: crop.img.naturalWidth } : { w: crop.img.naturalWidth, h: crop.img.naturalHeight });
+  const cropScale = () => { const { w, h } = cropDims(); return Math.max(CROP_V / w, CROP_V / h) * crop.zoom; };
+  function setCropZoom(z) {
+    crop.zoom = Math.min(4, Math.max(1, z));
+    if ($('#cropZoom')) $('#cropZoom').value = crop.zoom;
+    refreshCrop();
+  }
+  // 사진이 자르기 칸 밖으로 빠져 빈 곳이 생기지 않게 위치를 제한한다
+  function clampCrop() {
+    const { w, h } = cropDims(), s = cropScale();
+    const mx = Math.max(0, (w * s - CROP_V) / 2), my = Math.max(0, (h * s - CROP_V) / 2);
+    crop.ox = Math.min(mx, Math.max(-mx, crop.ox));
+    crop.oy = Math.min(my, Math.max(-my, crop.oy));
+  }
+  // 자르기 화면(CROP_V px)과 같은 모양을 out×out 픽셀 캔버스에 그린다 (화면·미리보기·결과가 같은 함수)
+  function paintCrop(canvas, bg) {
+    const out = canvas.width, k = out / CROP_V, ctx = canvas.getContext('2d');
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, out, out);
+    ctx.setTransform(k, 0, 0, k, 0, 0);
+    ctx.translate(CROP_V / 2 + crop.ox, CROP_V / 2 + crop.oy);
+    ctx.rotate(crop.rot * Math.PI / 180);
+    const s = cropScale();
+    ctx.scale(s, s);
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(crop.img, -crop.img.naturalWidth / 2, -crop.img.naturalHeight / 2);
+  }
+  function refreshCrop() {
+    if (!crop.img || !$('#cropCanvas')) return;
+    clampCrop();
+    paintCrop($('#cropCanvas'), '#222');
+    document.querySelectorAll('#modalBody canvas.pv').forEach((c) => paintCrop(c, '#fff'));
+  }
+  function loadAvatarFile(file) {
     if (!file) return;
     if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type)) { toast('PNG, JPG, WEBP, GIF 이미지만 올릴 수 있습니다.'); return; }
     if (file.size > 15 * 1024 * 1024) { toast('15MB 이하의 이미지를 골라 주세요.'); return; }
+    const reader = new FileReader();
+    reader.onerror = () => toast('이미지를 읽을 수 없습니다.');
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => toast('이미지를 읽을 수 없습니다.');
+      img.onload = () => {
+        if (!modalOpen('avatar')) return;
+        Object.assign(crop, { img, rot: 0, zoom: 1, ox: 0, oy: 0 });
+        showAvatarCrop();
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }
+  async function saveAvatar(btn) {
+    const c = document.createElement('canvas');
+    c.width = c.height = AVATAR_SIZE;
+    paintCrop(c, '#fff'); // 투명한 PNG는 흰 배경으로
+    let image = c.toDataURL('image/jpeg', 0.85);
+    if (image.length > 290000) image = c.toDataURL('image/jpeg', 0.7);
+    btn.disabled = true;
     try {
-      const image = await toAvatarDataUrl(file);
       await api('POST', '/api/auth/update-user', { image });
       currentUser = { ...currentUser, image };
       updateAccount();
+      saveLocalSoon();
+      closeModal();
       toast('프로필 이미지를 바꿨습니다.');
     } catch (err) {
+      btn.disabled = false;
       toast(err.message || '프로필 이미지를 올리지 못했습니다.');
     }
+  }
+  async function onAvatarClick(t) {
+    const b = t.closest('[data-av]');
+    if (!b) return;
+    const act = b.dataset.av;
+    if (act === 'pick') $('#avatarFile').click();
+    if (act === 'rotL' || act === 'rotR') { crop.rot = (crop.rot + (act === 'rotR' ? 90 : 270)) % 360; refreshCrop(); }
+    if (act === 'reset') { Object.assign(crop, { rot: 0, ox: 0, oy: 0 }); setCropZoom(1); }
+    if (act === 'save') saveAvatar(b);
+    if (act === 'remove') {
+      if (!(await ask({ message: '프로필 이미지를 삭제할까요?', ok: '삭제', danger: true }))) return;
+      try {
+        await api('POST', '/api/auth/update-user', { image: null });
+        currentUser = { ...currentUser, image: null };
+        updateAccount();
+        saveLocalSoon();
+        closeModal();
+        toast('프로필 이미지를 삭제했습니다.');
+      } catch (e) { toast(e.message); }
+    }
+  }
+  $('#avatarFile').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; loadAvatarFile(f); });
+  // 창 안 어디에 놓아도 받는다
+  $('#modal').addEventListener('dragover', (e) => {
+    if (!modalOpen('avatar') || ![...e.dataTransfer.types].includes('Files')) return;
+    e.preventDefault();
+    const z = $('#avDrop'); if (z) z.classList.add('over');
+  });
+  $('#modal').addEventListener('dragleave', (e) => { const z = $('#avDrop'); if (z && !z.contains(e.relatedTarget)) z.classList.remove('over'); });
+  $('#modal').addEventListener('drop', (e) => {
+    if (!modalOpen('avatar')) return;
+    e.preventDefault();
+    const z = $('#avDrop'); if (z) z.classList.remove('over');
+    loadAvatarFile([...e.dataTransfer.files].find((f) => f.type.startsWith('image/')));
+  });
+  document.addEventListener('paste', (e) => {
+    if (!modalOpen('avatar')) return;
+    const f = [...(e.clipboardData ? e.clipboardData.files : [])].find((x) => x.type.startsWith('image/'));
+    if (f) { e.preventDefault(); loadAvatarFile(f); }
+  });
+  document.addEventListener('keydown', (e) => { // 사진 고르기 칸에서 Enter/Space = 파일 고르기
+    if (modalOpen('avatar') && e.target.id === 'avDrop' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); $('#avatarFile').click(); }
   });
 
   $('#dlg').addEventListener('click', (e) => {
@@ -2609,7 +3825,12 @@
       else if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); closeDlg(true); }
       return;
     }
-    if (document.body.classList.contains('locked')) return; // 로그인 화면에서는 앱 단축키를 쓰지 않는다
+    if (!$('#modal').hidden) { // 공용 창이 열려 있으면 Esc=닫기, 쪽 설정 창에서 Enter=적용. 앱 단축키는 쓰지 않는다
+      if (e.key === 'Escape') { e.preventDefault(); closeModal(); }
+      else if (e.key === 'Enter' && !e.isComposing && modalOpen('page') && e.target.tagName === 'INPUT') { e.preventDefault(); applyPageSetup(); }
+      return;
+    }
+    if (document.body.classList.contains('locked') || document.body.classList.contains('share-mode')) return; // 로그인 화면·공유 화면에서는 앱 단축키를 쓰지 않는다
     if (e.key === 'Escape' && !$('#acctMenu').hidden) { closeAcctMenu(); $('#acctBtn').focus(); return; }
     if (e.key === 'Escape' && !$('#ctxMenu').hidden) { closeCtx(); return; }
     const ae = document.activeElement;
@@ -2662,7 +3883,12 @@
     if (printTitle) document.title = printTitle; // PDF 저장 시 파일 이름이 note 제목이 되도록
   });
   window.addEventListener('afterprint', () => { document.title = savedTitle; $('#printRoot').innerHTML = ''; });
-  window.addEventListener('beforeunload', (e) => { if (dirty() || hasPending()) { e.preventDefault(); e.returnValue = ''; } });
+  // 창을 닫을 때: 편집 중 저장 안 한 변경이 있거나 지금 보내는 중이면 묻는다.
+  // (오프라인이라 못 보낸 변경은 이 기기에 저장되어 있으므로 묻지 않는다 — 다음에 열 때 이어서 저장)
+  window.addEventListener('beforeunload', (e) => {
+    if (!currentUser) return;
+    if (dirty() || sync.busy || sync.timer || (sync.error && !sync.offline)) { e.preventDefault(); e.returnValue = ''; }
+  });
 
   let resizeRaf;
   window.addEventListener('resize', () => {
@@ -2677,28 +3903,53 @@
      비밀번호 확인과 로그인 상태는 서버가 맡는다. 로그인 상태는 화면 코드가 읽을 수 없는 쿠키(HttpOnly)로 유지된다.
      자동 로그인: 켜면 30일(쓰는 동안 계속 연장), 끄면 브라우저를 닫을 때 로그아웃. */
   const LAST_USER_KEY = 'knotes.lastUser';
-  let authMode = 'login', reauthUserId = null;
+  // mode: login | signup | forgot(재설정 메일 요청) | reset(메일 링크로 와서 새 비밀번호 정하기)
+  let authMode = 'login', reauthUserId = null, resetToken = null;
+  const AUTH_SUBS = {
+    signup: '로그인은 아이디로 합니다. 이메일은 나중에 비밀번호를 찾을 때 쓰입니다.',
+    forgot: '가입할 때 쓴 아이디나 이메일을 입력하세요. 비밀번호를 다시 정하는 링크를 이메일로 보내 드립니다. 링크는 1시간 동안 쓸 수 있습니다.',
+    reset: '새 비밀번호를 정하세요. 바꾸면 다른 기기의 로그인은 모두 끝납니다.',
+  };
 
   function showAuth(mode = 'login', message = '') {
     authMode = mode;
-    const signup = mode === 'signup';
+    const signup = mode === 'signup', forgot = mode === 'forgot', reset = mode === 'reset';
     document.body.classList.add('locked');
-    closeAcctMenu(); closeCtx(); $('#pop').hidden = true;
+    closeAcctMenu(); closeCtx(); closeModal(); $('#pop').hidden = true;
     $('#auth').hidden = false;
-    $('#authTitle').textContent = signup ? '계정 만들기' : '로그인';
-    $('#authSub').textContent = signup ? '로그인은 아이디로 합니다. 이메일은 나중에 비밀번호를 찾을 때 쓰입니다.' : '';
-    $('#authSub').hidden = !signup;
-    $('#authPw2Wrap').hidden = !signup;
+    $('#authTitle').textContent = { signup: '계정 만들기', forgot: '비밀번호 찾기', reset: '새 비밀번호 정하기' }[mode] || '로그인';
+    $('#authSub').textContent = AUTH_SUBS[mode] || '';
+    $('#authSub').className = 'auth-sub';
+    $('#authSub').hidden = !AUTH_SUBS[mode];
+    $('#authUserWrap').hidden = reset;
+    $('#authUserLbl').textContent = forgot ? '아이디 또는 이메일' : '아이디';
+    $('#authUser').maxLength = forgot ? 254 : 20;
+    $('#authPwWrap').hidden = forgot;
+    $('#authPwLbl').textContent = reset ? '새 비밀번호' : '비밀번호';
+    $('#authPw2Wrap').hidden = !(signup || reset);
     $('#authEmailWrap').hidden = !signup;
-    $('#authPw').autocomplete = signup ? 'new-password' : 'current-password';
-    $('#authBtn').textContent = signup ? '가입하고 시작하기' : '로그인';
-    $('#authSwitch').textContent = signup ? '이미 계정이 있으신가요? 로그인' : '계정이 없으신가요? 가입하기';
+    $('#authRememberWrap').hidden = forgot || reset;
+    $('#authForgot').hidden = !(mode === 'login' && config.passwordReset);
+    $('#authPw').autocomplete = signup || reset ? 'new-password' : 'current-password';
+    $('#authBtn').textContent = { signup: '가입하고 시작하기', forgot: '재설정 메일 보내기', reset: '비밀번호 바꾸기' }[mode] || '로그인';
+    $('#authBtn').hidden = false;
+    $('#authSwitch').textContent = signup ? '이미 계정이 있으신가요? 로그인' : forgot || reset ? '로그인으로 돌아가기' : '계정이 없으신가요? 가입하기';
     $('#authErr').textContent = message;
     let last = '';
     try { last = localStorage.getItem(LAST_USER_KEY) || ''; } catch (e) {}
-    if (!signup && last && !$('#authUser').value) $('#authUser').value = last;
+    if (mode === 'login' && last && !$('#authUser').value) $('#authUser').value = last;
     $('#authPw').value = ''; $('#authPw2').value = '';
-    ($('#authUser').value && !signup ? $('#authPw') : $('#authUser')).focus();
+    (reset ? $('#authPw') : $('#authUser').value && mode === 'login' ? $('#authPw') : $('#authUser')).focus();
+  }
+  // 재설정 메일을 보냈다는 안내 (가입 여부와 상관없이 같은 문구 — 가입 여부를 알아낼 수 없게)
+  function showForgotSent() {
+    $('#authSub').textContent = '입력한 정보로 가입된 계정이 있으면 비밀번호 재설정 링크를 이메일로 보냈습니다. 메일이 안 보이면 스팸함도 확인하세요.';
+    $('#authSub').className = 'auth-ok';
+    $('#authSub').hidden = false;
+    $('#authUserWrap').hidden = true;
+    $('#authBtn').hidden = true;
+    $('#authErr').textContent = '';
+    $('#authSwitch').focus();
   }
   function authError(msg) {
     $('#authErr').textContent = msg;
@@ -2712,24 +3963,30 @@
   }
   function resetSync() {
     clearTimeout(sync.timer); clearTimeout(sync.retry);
-    Object.assign(sync, { notes: new Map(), order: '[]', groups: '[]', timer: null, busy: false, again: false, error: null, retry: null });
+    Object.assign(sync, { notes: new Map(), order: '[]', groups: '[]', timer: null, busy: false, again: false, error: null, retry: null, snapshot: new Set(), offline: false });
   }
   // 서버에서 내 note를 받아 화면을 연다. 시작하면 마지막으로 편집한 note를 보여준다
   async function loadAccount(user) {
     currentUser = user;
     try { localStorage.setItem(LAST_USER_KEY, user.username); } catch (e) {}
     const data = await api('GET', '/api/data');
-    notes = (data.notes || []).map(sanitizeNote).filter(Boolean);
+    const all = (data.notes || []).map(sanitizeNote).filter(Boolean);
+    notes = all.filter((n) => !n.deletedAt);
+    trash = all.filter((n) => n.deletedAt).sort((a, b) => b.deletedAt - a.deletedAt);
     groups = (data.groups || []).map(sanitizeGroup).filter(Boolean);
     fixGroupRefs();
-    Object.assign(state, { editing: false, isNew: false, edit: null, md: null, q: '' });
+    Object.assign(state, { editing: false, isNew: false, edit: null, md: null, q: '', trashSel: null });
     $('#search').value = '';
     resetSync();
     markSynced();
+    const merged = await mergeOffline(user.id);   // 오프라인에서 고친 것이 남아 있으면 합친다
+    const purged = purgeExpiredTrash();           // 30일 지난 휴지통 (서버도 매일 정리하지만 화면에서도 바로 뺀다)
     const last = [...notes].sort((a, b) => b.updatedAt - a.updatedAt)[0];
     if (last) { state.view = 'note'; state.selectedId = last.id; expandGroupOf(last); }
     else { state.view = 'empty'; state.selectedId = null; }
     enterApp();
+    if (merged || purged) persist(); else saveLocalSoon();
+    if (merged) toast('오프라인에서 고친 내용을 계정에 저장합니다.');
     await offerLocalImport();
   }
   // 계정이 생기기 전에 이 브라우저에만 저장해 둔 note가 있으면 계정으로 옮길지 묻는다
@@ -2776,16 +4033,50 @@
       if (!ok) return;
     }
     try { await api('POST', '/api/auth/sign-out', {}); } catch (e) {}
+    await clearLocalCopy(currentUser && currentUser.id); // 이 기기에 저장해 둔 notes도 지운다
     currentUser = null; reauthUserId = null;
-    notes = []; groups = [];
+    notes = []; trash = []; groups = [];
+    closeModal();
     resetSync();
     Object.assign(state, { view: 'empty', selectedId: null, editing: false, isNew: false, edit: null, md: null, q: '' });
     $('#noteList').innerHTML = ''; $('#main').innerHTML = '';
     showAuth('login');
   }
 
+  // 비밀번호 찾기: 메일 요청
+  async function submitForgot() {
+    const login = $('#authUser').value.trim();
+    if (!login) return authError('아이디 또는 이메일을 입력하세요.');
+    $('#authBtn').disabled = true;
+    try {
+      await api('POST', '/api/password-reset', { login });
+      showForgotSent();
+    } catch (err) {
+      authError(err.message || '요청하지 못했습니다.');
+    } finally { $('#authBtn').disabled = false; }
+  }
+  // 메일의 링크로 와서 새 비밀번호 정하기
+  async function submitReset() {
+    const password = $('#authPw').value;
+    if (password.length < 8) return authError('비밀번호는 8자 이상으로 정하세요.');
+    if (password !== $('#authPw2').value) return authError('비밀번호 확인이 일치하지 않습니다.');
+    $('#authBtn').disabled = true;
+    try {
+      await api('POST', '/api/auth/reset-password', { newPassword: password, token: resetToken });
+      resetToken = null;
+      showAuth('login');
+      $('#authSub').textContent = '비밀번호를 바꿨습니다. 새 비밀번호로 로그인하세요.';
+      $('#authSub').className = 'auth-ok';
+      $('#authSub').hidden = false;
+    } catch (err) {
+      authError(err.message || '비밀번호를 바꾸지 못했습니다.');
+    } finally { $('#authBtn').disabled = false; }
+  }
+
   $('#authForm').addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (authMode === 'forgot') return submitForgot();
+    if (authMode === 'reset') return submitReset();
     const signup = authMode === 'signup';
     const username = $('#authUser').value.trim(), password = $('#authPw').value, rememberMe = $('#authRemember').checked;
     const email = $('#authEmail').value.trim();
@@ -2818,20 +4109,49 @@
     }
   });
   $('#authSwitch').addEventListener('click', () => {
-    $('#authUser').value = ''; $('#authEmail').value = '';
-    showAuth(authMode === 'signup' ? 'login' : 'signup');
+    $('#authEmail').value = '';
+    if (authMode !== 'forgot') $('#authUser').value = '';
+    resetToken = null;
+    showAuth(authMode === 'login' ? 'signup' : 'login');
+  });
+  $('#authForgot').addEventListener('click', () => {
+    const u = $('#authUser').value;
+    showAuth('forgot');
+    $('#authUser').value = u;
+    $('#authUser').focus();
   });
 
   /* ---------- Init ---------- */
   metrics();
+  // 화면 파일을 캐시해 두어 인터넷 없이도 앱이 열리게 한다 (sw.js)
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => {}); });
+  }
   (async () => {
+    // 1) 공유 링크로 열었으면 읽기 전용 화면만 보여 준다
+    const shareMatch = location.pathname.match(/^\/s\/([A-Za-z0-9_-]{20,64})\/?$/);
+    if (shareMatch) { openSharePage(shareMatch[1]); return; }
+
+    // 2) 비밀번호 재설정 메일의 링크로 왔으면 (/?reset=1&token=... 또는 &error=INVALID_TOKEN)
+    const params = new URLSearchParams(location.search);
+    let resetError = '';
+    if (params.get('reset') === '1') {
+      resetToken = params.get('token') || null;
+      if (!resetToken) resetError = AUTH_ERRORS.INVALID_TOKEN;
+      history.replaceState(null, '', '/'); // 주소창·방문 기록에 토큰을 남기지 않는다
+    }
+
+    const cfg = api('GET', '/api/config').then((c) => { config = { ...config, ...c }; }).catch(() => {});
+    if (resetToken) { await cfg; showAuth('reset'); return; }
     try {
       const me = await api('GET', '/api/auth/get-session'); // 로그인돼 있으면 { user, session }, 아니면 null
-      if (me && me.user) { await loadAccount(toUser(me.user)); return; } // 자동 로그인
+      await cfg;
+      if (me && me.user) { await loadAccount(toUser(me.user)); if (resetError) toast(resetError); return; } // 자동 로그인
       let known = false;
       try { known = !!localStorage.getItem(LAST_USER_KEY); } catch (e) {}
-      showAuth(known ? 'login' : 'signup');
+      showAuth(resetError ? 'forgot' : known ? 'login' : 'signup', resetError);
     } catch (e) {
+      if (e.offline) { await bootOffline(e.message); return; } // 인터넷이 없으면 이 기기의 저장본으로 연다
       showAuth('login', e.message || '서버에 연결할 수 없습니다.');
     }
   })();

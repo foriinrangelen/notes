@@ -4,6 +4,8 @@
 //  - 화면: knowledge-notes/ 폴더를 정적 파일로 배포 (요청 수 제한 없이 무료)
 //  - 서버: src/index.ts (Hono + Better Auth) 가 /api/* 요청을 처리
 //  - DB:   D1 데이터베이스 "notes-db" (Drizzle 마이그레이션: migrations/)
+//  - 이미지: R2 버킷 "notes-images" (본문 이미지 파일)
+//  - 정리 작업: 매일 한 번 cron (휴지통 30일 지난 note, 쓰이지 않는 이미지, 만료된 토큰 정리)
 //
 //  이 파일을 고친 뒤에는 `npm run cf-typegen`으로 env 타입(worker-configuration.d.ts)을 다시 만든다.
 //  배포 절차는 DEPLOY.md 참고.
@@ -45,15 +47,30 @@
     }
   ],
 
+  // R2 버킷 연결 (본문 이미지 저장). 코드에서는 env.IMAGES 로 쓴다
+  //  처음 한 번: Cloudflare 대시보드에서 R2를 켠 뒤 `npx wrangler r2 bucket create notes-images`
+  //  로컬(npm run dev)에서는 wrangler가 컴퓨터 안에 가짜 버킷을 만들어 주므로 따로 할 일이 없다
+  //  ※ 지금은 계정에 R2가 켜져 있지 않아 꺼 둔다. 꺼져 있으면 이미지는 예전처럼 note 본문에 들어간다.
+  //    R2를 켜고 버킷을 만든 뒤 아래 세 줄의 주석을 풀고 다시 배포한다 (DEPLOY.md 1-3a)
+  // "r2_buckets": [
+  //   { "binding": "IMAGES", "bucket_name": "notes-images" }
+  // ],
+
+  // 정리 작업 시각 (UTC 기준 매일 18:17 = 한국 시간 새벽 3:17). src/jobs/cleanup.ts
+  "triggers": { "crons": ["17 18 * * *"] },
+
   // 환경 변수 (공개돼도 괜찮은 값만). 코드에서는 env.이름 으로 쓴다
   "vars": {
     // 비밀번호 해시(PBKDF2) 반복 횟수. 무료 플랜 CPU 한도에 맞춘 값. 유료 플랜이면 100000까지 올려도 된다
     "PASSWORD_ITERATIONS": "50000",
     // 비워 두면 접속한 주소를 그대로 쓴다. 내 도메인을 연결했다면 "https://memo.example.com" 처럼 고정하는 것을 권장
-    "BETTER_AUTH_URL": ""
+    "BETTER_AUTH_URL": "",
+    // 비밀번호 재설정 메일의 보내는 사람. Resend에서 인증한 도메인의 주소여야 한다 (예: "Notes <no-reply@example.com>")
+    //  Resend API 키는 비밀값: npx wrangler secret put RESEND_API_KEY  (없으면 비밀번호 찾기 기능이 꺼진다)
+    "MAIL_FROM": "Notes <onboarding@resend.dev>"
   },
 
-  // 비밀값 BETTER_AUTH_SECRET 은 여기(=GitHub에 올라가는 파일)에 쓰지 않는다
+  // 비밀값 BETTER_AUTH_SECRET, RESEND_API_KEY 는 여기(=GitHub에 올라가는 파일)에 쓰지 않는다
   //  - 로컬: .dev.vars 파일 (Git에서 제외됨)
   //  - 배포: npx wrangler secret put BETTER_AUTH_SECRET
 

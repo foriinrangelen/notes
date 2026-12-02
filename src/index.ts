@@ -9,19 +9,30 @@
  *    ─────────────────────  ────────────────────────────────────────────────
  *    /, /index.html 등      Cloudflare가 knowledge-notes/ 폴더의 파일을 바로 내보냄
  *                           (이 코드는 실행되지 않음 → 무료·빠름)
- *    /api/auth/*            Better Auth (가입·로그인·로그아웃·세션·비밀번호 변경)
- *    /api/data              내 메모·그룹 불러오기          ┐ 로그인해야 쓸 수 있음
- *    /api/sync              바뀐 메모 저장                ┘
+ *    /api/auth/*            Better Auth (가입·로그인·로그아웃·세션·비밀번호 변경·재설정)
+ *    /api/config            화면이 켤 기능 (비밀번호 찾기, 이미지 저장소)       ┐ 로그인 없이
+ *    /api/password-reset    비밀번호 재설정 메일 요청                          │
+ *    /api/public/share/:t   공유 링크로 연 note (읽기 전용)                    │
+ *    /img/:id               R2에 올린 본문 이미지                              │
+ *    /s/:token              공유 링크 화면 (index.html을 그대로 내보냄)         ┘
+ *    /api/data              내 notes·그룹 불러오기                             ┐ 로그인해야 쓸 수 있음
+ *    /api/sync              바뀐 notes 저장                                   │
+ *    /api/notes/:id/...     버전 기록, 공유 링크 관리                          │
+ *    /api/images            본문 이미지 올리기                                ┘
  *
  *  처리 순서(미들웨어)
  *    1) /api/* 공통    : 요청마다 Better Auth 인스턴스를 만들어 둔다 + 응답 캐시 금지
  *    2) /api/auth/*   : 다른 사이트에서 온 요청이면 막고, 나머지는 Better Auth에 넘긴다
- *    3) /api/sync     : 같은 사이트 + 전용 헤더 확인(CSRF 방지) → 로그인 확인 → 저장
+ *    3) 쓰기 요청      : 같은 사이트 + 전용 헤더 확인(CSRF 방지) → 로그인 확인 → 처리
  *    4) /api/data     : 로그인 확인 → 불러오기
+ *  그리고 매일 한 번 정리 작업(scheduled)이 돈다 → src/jobs/cleanup.ts
  *
  *  관련 파일
  *    src/auth/index.ts      Better Auth 설정
- *    src/routes/notes.ts    메모 API (/api/data, /api/sync)
+ *    src/routes/notes.ts    notes API (불러오기·저장·버전 기록·공유 링크)
+ *    src/routes/images.ts   본문 이미지 (R2)
+ *    src/routes/public.ts   로그인 없이 쓰는 API
+ *    src/jobs/cleanup.ts    매일 정리 작업
  *    src/db/schema.ts       DB 테이블 정의
  * ============================================================================
  */
@@ -29,7 +40,10 @@ import { Hono, type Context } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import { HTTPException } from 'hono/http-exception';
 import { createAuth } from './auth';
+import { cleanup } from './jobs/cleanup';
+import { images, serveImage } from './routes/images';
 import { notes } from './routes/notes';
+import { publicApi } from './routes/public';
 import type { AppEnv } from './types';
 
 // Hono 앱. <AppEnv>로 env(바인딩)와 요청별 값(c.get/c.set)의 타입을 알려 준다
@@ -41,7 +55,8 @@ const app = new Hono<AppEnv>();
 app.use('/api/*', async (c, next) => {
   // Workers는 D1 같은 바인딩을 요청 안에서만 쓸 수 있어서, Better Auth도 요청마다 만든다.
   // 현재 접속 주소(origin)를 넘겨서 쿠키·출처 확인의 기준으로 삼는다.
-  c.set('auth', createAuth(c.env, new URL(c.req.url).origin));
+  // 메일처럼 응답 뒤에 마저 할 일은 waitUntil로 맡긴다
+  c.set('auth', createAuth(c.env, new URL(c.req.url).origin, (p) => c.executionCtx.waitUntil(p)));
   await next();
   // 로그인 정보·메모가 담긴 응답이므로 브라우저나 중간 서버가 저장(캐시)하지 않게 한다
   c.header('Cache-Control', 'no-store');
@@ -121,11 +136,46 @@ const requireUser = createMiddleware<AppEnv>(async (c, next) => {
 });
 
 /* ---------------------------------------------------------------------------
- * 3), 4) 메모 API 연결
+ * 로그인 없이 쓰는 API (설정, 비밀번호 재설정 요청, 공유 링크)
+ *  비밀번호 재설정 요청은 POST라 다른 사이트에서 몰래 보내지 못하게 출처·헤더를 확인한다
  * ------------------------------------------------------------------------- */
-app.use('/api/data', requireUser);             // 불러오기: 로그인만 확인
-app.use('/api/sync', sameOrigin, requireUser); // 저장: 출처·헤더 확인 → 로그인 확인
-app.route('/api', notes);                      // 실제 처리는 src/routes/notes.ts
+app.use('/api/password-reset', sameOrigin);
+app.route('/api', publicApi);
+
+/* ---------------------------------------------------------------------------
+ * 3), 4) notes API 연결
+ * ------------------------------------------------------------------------- */
+app.use('/api/data', requireUser);                // 불러오기: 로그인만 확인
+app.use('/api/sync', sameOrigin, requireUser);    // 저장: 출처·헤더 확인 → 로그인 확인
+app.use('/api/notes/*', sameOrigin, requireUser); // 버전 기록·공유 링크
+app.use('/api/images', sameOrigin, requireUser);  // 이미지 올리기
+app.route('/api', notes);                         // 실제 처리는 src/routes/notes.ts
+app.route('/api', images);                        //              src/routes/images.ts
+
+/* ---------------------------------------------------------------------------
+ * 본문 이미지 파일 (로그인 불필요, 추측할 수 없는 주소) → src/routes/images.ts
+ * ------------------------------------------------------------------------- */
+app.get('/img/:id', (c) => serveImage(c.env, c.req.param('id'), c.req.raw));
+
+/* ---------------------------------------------------------------------------
+ * 공유 링크 화면: /s/<token> 으로 들어오면 index.html을 내보내고,
+ * 화면 코드가 주소를 보고 읽기 전용 화면을 그린다. 검색엔진에는 올리지 않는다.
+ *  (Worker가 만든 응답에는 _headers 파일의 보안 헤더가 붙지 않아서 여기서 같은 값을 붙인다)
+ * ------------------------------------------------------------------------- */
+const PAGE_SECURITY_HEADERS: Record<string, string> = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'no-referrer', // 공유 링크 주소(토큰)가 다른 사이트로 새지 않게
+  'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+  'X-Robots-Tag': 'noindex',
+};
+app.get('/s/:token', async (c) => {
+  const page = await c.env.ASSETS.fetch(new Request(new URL('/', c.req.url)));
+  const res = new Response(page.body, page);
+  for (const [k, v] of Object.entries(PAGE_SECURITY_HEADERS)) res.headers.set(k, v);
+  res.headers.set('Cache-Control', 'no-store');
+  return res;
+});
 
 /* ---------------------------------------------------------------------------
  * 그 밖의 주소
@@ -145,5 +195,12 @@ app.onError((err, c) => {
   return c.json({ error: '서버 오류가 발생했습니다. 잠시 뒤 다시 시도하세요.' }, 500);
 });
 
-// Cloudflare Workers는 export default 된 객체의 fetch()를 요청마다 호출한다 (Hono 앱이 fetch를 가지고 있음)
-export default app;
+/* ---------------------------------------------------------------------------
+ * 내보내기
+ *  - fetch     : 요청마다 호출 (Hono 앱)
+ *  - scheduled : wrangler.jsonc의 triggers.crons 시각마다 호출 (정리 작업)
+ * ------------------------------------------------------------------------- */
+export default {
+  fetch: app.fetch,
+  scheduled: (_event, env, ctx) => { ctx.waitUntil(cleanup(env)); },
+} satisfies ExportedHandler<Env>;

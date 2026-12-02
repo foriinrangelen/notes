@@ -8,11 +8,14 @@
  *      user          사용자 (username 플러그인이 username, displayUsername 칼럼을 추가)
  *      session       로그인 세션 (쿠키의 토큰과 연결)
  *      account       로그인 수단. 비밀번호 로그인은 providerId='credential', password 칸에 해시 저장
- *      verification  이메일 인증·비밀번호 재설정 토큰 (지금은 안 쓰지만 Better Auth 기본 테이블)
+ *      verification  비밀번호 재설정 토큰 등 (Better Auth가 관리)
  *      rateLimit     로그인·가입 시도 횟수 기록
  *    [메모 앱 테이블]
- *      note          메모
- *      noteGroup     메모 그룹(폴더)
+ *      note          note (휴지통에 들어간 note는 deleted_at에 시각이 들어 있다)
+ *      noteGroup     note 그룹(폴더)
+ *      noteVersion   note의 이전 내용 (버전 기록). 덮어쓸 때 예전 내용을 남긴다
+ *      share         읽기 전용 공유 링크 (/s/토큰)
+ *      image         R2에 올린 이미지 목록 (주인·크기. 파일 자체는 R2에 있다)
  *
  *  - 코드에서 쓰는 이름(camelCase, 예: userId)과 DB 칼럼 이름(snake_case, 예: user_id)을 따로 적는다.
  *  - 시간: Better Auth 테이블은 Date로 다룬다(DB에는 ms 숫자로 저장).
@@ -23,7 +26,7 @@
  *    npm run db:generate -- --name 바꾼_내용
  * ============================================================================
  */
-import { index, integer, primaryKey, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 /** 만든 시각 / 고친 시각. 값을 안 주면 지금 시각이 들어가고, 고칠 때마다 updatedAt이 갱신된다 */
 const timestamps = {
@@ -41,7 +44,7 @@ export const user = sqliteTable('user', {
   name: text('name').notNull(),                        // 표시 이름 (계정 메뉴 "이름 변경")
   email: text('email').notNull().unique(),             // 가입 때 받은 이메일 (나중에 비밀번호 찾기용)
   emailVerified: integer('email_verified', { mode: 'boolean' }).notNull().default(false), // 이메일 인증 여부
-  image: text('image'),                                // 프로필 사진 주소 (지금은 안 씀)
+  image: text('image'),                                // 프로필 이미지 (256×256 JPEG data URL)
   username: text('username').unique(),                 // 로그인 아이디. 소문자로 정규화되어 대소문자 구분 없음
   displayUsername: text('display_username'),           // 사용자가 입력한 그대로의 아이디 (화면 표시용)
   ...timestamps,
@@ -114,9 +117,14 @@ export const note = sqliteTable('note', {
   // 쪽 설정 (문서마다 다름)
   margin: text('margin', { enum: ['normal', 'narrow', 'tight'] }).notNull().default('normal'), // A4 여백: 보통 20mm / 좁게 12.7mm / 아주 좁게 8mm
   lineHeight: real('line_height').notNull().default(1.7), // 본문 줄 간격 (글자 크기의 배수, 1.0 ~ 2.0)
+  // 머리글·바닥글 (문서마다 다름)
+  header: text('header').notNull().default(''),        // 각 장 위쪽 가운데 글자 (비우면 없음)
+  footer: text('footer'),                              // 각 장 아래쪽 왼쪽 글자. null=자동(문서 제목), ''=없음, 그 밖=직접 입력
+  pageNum: text('page_num', { enum: ['total', 'plain', 'dash', 'none'] }).notNull().default('total'), // 쪽 번호: "1 / 3", "1", "- 1 -", 없음
   createdAt: integer('created_at').notNull(),          // 만든 시각 (ms 숫자)
   updatedAt: integer('updated_at').notNull(),          // 마지막으로 저장한 시각 (ms 숫자)
-}, (t) => [primaryKey({ columns: [t.userId, t.id] })]);
+  deletedAt: integer('deleted_at'),                    // 휴지통에 넣은 시각 (ms). null이면 휴지통이 아님. 30일 뒤 완전히 지운다
+}, (t) => [primaryKey({ columns: [t.userId, t.id] }), index('note_deleted_at_idx').on(t.deletedAt)]);
 
 /** notes 그룹(폴더) */
 export const noteGroup = sqliteTable('note_group', {
@@ -126,3 +134,49 @@ export const noteGroup = sqliteTable('note_group', {
   collapsed: integer('collapsed', { mode: 'boolean' }).notNull().default(false),       // 목록에서 접혀 있는지
   sort: integer('sort').notNull().default(0),          // 그룹 순서
 }, (t) => [primaryKey({ columns: [t.userId, t.id] })]);
+
+/**
+ * note 버전 기록
+ *  note를 저장(덮어쓰기)할 때 "바로 전 내용"을 여기에 남긴다.
+ *  - 너무 자주 쌓이지 않게 같은 note는 10분에 한 번만 남긴다 (되돌리기 직전에는 항상 남김)
+ *  - note 하나당 최근 20개까지만 둔다
+ *  - note를 완전히 지우면 기록도 함께 지운다 (휴지통에 있는 동안은 남아 있다)
+ */
+export const noteVersion = sqliteTable('note_version', {
+  id: integer('id').primaryKey({ autoIncrement: true }), // 기록 번호 (클수록 최근)
+  userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }), // 주인
+  noteId: text('note_id').notNull(),                   // 어느 note의 기록인지
+  title: text('title').notNull().default(''),
+  html: text('html').notNull().default(''),
+  margin: text('margin', { enum: ['normal', 'narrow', 'tight'] }).notNull().default('normal'),
+  lineHeight: real('line_height').notNull().default(1.7),
+  savedAt: integer('saved_at').notNull(),              // 이 내용이 저장됐던 시각 (화면에 보여 주는 시각)
+  createdAt: integer('created_at').notNull(),          // 기록을 남긴 시각 (10분 간격 계산용)
+}, (t) => [index('note_version_note_idx').on(t.userId, t.noteId, t.id)]);
+
+/**
+ * 읽기 전용 공유 링크
+ *  /s/<token> 주소를 아는 사람은 로그인 없이 그 note를 볼 수 있다 (고칠 수는 없음).
+ *  note 하나에 링크 하나. "링크 끊기"를 하면 행을 지워서 예전 주소가 더 이상 열리지 않는다.
+ */
+export const share = sqliteTable('share', {
+  token: text('token').primaryKey(),                   // 주소에 들어가는 추측할 수 없는 무작위 문자열 (32자)
+  userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  noteId: text('note_id').notNull(),
+  createdAt: integer('created_at').notNull(),
+}, (t) => [uniqueIndex('share_note_idx').on(t.userId, t.noteId)]);
+
+/**
+ * R2에 올린 이미지 (본문 이미지)
+ *  파일은 R2 버킷의 "images/<id>"에 있고, 본문에는 "/img/<id>" 주소만 들어간다.
+ *  id는 추측할 수 없는 무작위 문자열이라 주소를 아는 사람만 볼 수 있다 (공유 링크·출력에서도 보이도록).
+ *  어떤 note에도 쓰이지 않는 이미지는 매일 한 번 정리 작업(cron)이 지운다.
+ */
+export const image = sqliteTable('image', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  contentType: text('content_type').notNull(),         // image/png, image/jpeg, image/gif, image/webp
+  size: integer('size').notNull(),                     // 바이트
+  createdAt: integer('created_at').notNull(),
+  checkedAt: integer('checked_at').notNull().default(0), // 정리 작업이 마지막으로 "쓰이는지" 확인한 시각 (오래된 것부터 돌아가며 확인)
+}, (t) => [index('image_user_idx').on(t.userId), index('image_checked_idx').on(t.checkedAt)]);
