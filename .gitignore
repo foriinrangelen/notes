@@ -12,7 +12,8 @@ node_modules/
 .env.*
 
 # 편집기·도구 개인 설정
-.claude/
+# .claude/ 는 올린다 (launch.json 등 공유 설정). 개인 설정 파일만 뺀다
+.claude/settings.local.json
 .vscode/
 .idea/
 *.log
