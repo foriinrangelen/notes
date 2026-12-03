@@ -189,25 +189,6 @@
   }
   .info { color: var(--muted); font-size: 13px; white-space: nowrap; }
 
-  /* 서식 / 마크다운 전환 */
-  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius); padding: 2px; background: var(--bg); flex: 0 0 auto; }
-  .seg button { border: 0; background: none; padding: 3px 12px; border-radius: 4px; font-size: 13px; color: var(--muted); white-space: nowrap; }
-  .seg button:hover { color: var(--text); }
-  .seg button.active { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.1); }
-
-  .mdbar {
-    flex: 0 0 auto; display: flex; align-items: center; gap: 8px; padding: 6px 12px; overflow-x: auto;
-    background: var(--surface); border-bottom: 1px solid var(--border); font-size: 12px; color: var(--muted); white-space: nowrap;
-  }
-  .mdbar code { font: 11.5px var(--mono); background: var(--bg); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; color: var(--text); }
-  .mdbar .md-tabs { display: none; }
-  .md-pane {
-    width: 44%; min-width: 340px; max-width: 640px; display: flex; flex-direction: column; gap: 10px;
-    padding: 16px; background: var(--surface); border-right: 1px solid var(--border);
-  }
-  .md-title { font-size: 20px; font-weight: 700; border: 0; background: none; outline: none; padding: 2px 0; width: 100%; }
-  .md-text { flex: 1; min-height: 300px; resize: none; font: 13px/1.7 var(--mono); padding: 14px; color: var(--text); }
-
   /* 서식 도구 막대 */
   .fmtbar {
     flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; row-gap: 4px; padding: 5px 8px; overflow-x: auto;
@@ -236,9 +217,7 @@
   .tb-lbl + .tb-lbl { margin-left: 6px; }
   .tb-lbl .tb-select { color: var(--text); }
   .tb-page .tb.text { margin-left: 4px; }
-  .mdbar .tb-page { display: inline-flex; align-items: center; gap: 2px; }
   .tb-select { height: 30px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); padding: 0 6px; font-size: 13px; flex: 0 0 auto; color: var(--text); }
-  .tb-block { min-width: 84px; }
   .clr { display: grid; justify-items: center; font: 700 14px/1 var(--font); }
   .clr i { display: block; width: 14px; height: 3px; border-radius: 1px; margin-top: 2px; background: #d0342c; }
   /* 표 편집 막대: 표 바로 위에 뜬다 (placeTblBar가 위치를 정함) */
@@ -578,21 +557,13 @@
   .callout { background: var(--accent-soft); border-left: 3px solid var(--accent); padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 10px 0 14px; }
 
   /* ---------- Responsive ---------- */
-  @media (max-width: 1180px) {
-    .mdbar .md-tabs { display: inline-flex; }
-    .workspace.md.tab-write .desk { display: none; }
-    .workspace.md.tab-write .md-pane { width: 100%; max-width: none; border-right: 0; }
-    .workspace.md.tab-preview .md-pane { display: none; }
-  }
   @media (max-width: 560px) {
     .btn-label, .status .st-txt { display: none; }
     .toolbar.editing [data-act="print"] { display: none; } /* 휴대폰 편집 화면은 자리가 좁아서 출력은 보기 화면에서 */
     .help-inner { padding: 20px 16px 56px; }
-    .seg button { padding: 3px 8px; }
   }
   @media (max-width: 760px) {
     .side-resizer { display: none; }
-    .md-pane { min-width: 0; padding: 12px; }
     .app { grid-template-columns: 1fr; }
     .main { display: none; }
     body.show-detail .sidebar { display: none; }
@@ -756,13 +727,11 @@
   const SIDE_KEY = 'knotes.sideWidth';
   let toastTimer, previewTimer, printTitle = null, savedTitle = document.title, savedRange = null;
   let PAGE_H = 0, SHEET_W = 0;
-  const MODE_KEY = 'knotes.editMode';
   const ORDER_KEY = 'knotes.ordered';
-  // mode: 'rich'(서식 편집) | 'md'(마크다운 편집). edit: 편집 중인 내용, md: 마크다운으로 넘어갈 때의 원본(변경 없으면 그대로 되돌리기 위함)
+  // edit: 편집 중인 내용
   // view: 'empty'(선택 없음) | 'note'(문서) | 'help'(사용법)
   // trashSel: 휴지통 화면에서 내용을 보고 있는 note id
-  const state = { view: 'empty', q: '', selectedId: null, editing: false, isNew: false, mode: 'rich', tab: 'write', edit: null, md: null, trashSel: null };
-  try { if (localStorage.getItem(MODE_KEY) === 'md') state.mode = 'md'; } catch (e) {}
+  const state = { view: 'empty', q: '', selectedId: null, editing: false, isNew: false, edit: null, trashSel: null };
 
   const TEXT_COLORS = ['#1d1f23', '#6a7079', '#d0342c', '#e5700d', '#1f8a3b', '#0051c3', '#7b3fc4'];
   const HIGHLIGHTS = ['transparent', '#fff3a0', '#d9f5d0', '#d6ebff', '#ffdbe7'];
@@ -861,6 +830,7 @@
       if (st.color) setColor(el, st.color);
       if (st.backgroundColor) setBg(el, st.backgroundColor);
       if ((BLOCK.test(tag) || /^(LI|TD|TH)$/.test(tag)) && /^(left|center|right|justify)$/.test(st.textAlign)) el.style.textAlign = st.textAlign;
+      if (/^(P|H2|H3|H4)$/.test(tag)) setHang(el, hangOf(node)); // 내어쓰기 (Shift+Tab)
       if (tag === 'SPAN' && st.fontSize) { const pt = toPt(st.fontSize); if (pt) el.style.fontSize = pt + 'pt'; }
     }
     if (srcTag === 'FONT' && node.getAttribute('color')) setColor(el, node.getAttribute('color'));
@@ -895,6 +865,17 @@
       if (!p) { p = document.createElement('p'); root.insertBefore(p, n); }
       p.appendChild(n);
     }
+  }
+  // 내어쓰기(Shift+Tab): "padding-left: Xmm; text-indent: -Xmm" 짝으로만 남긴다 (둘째 줄부터 X만큼 들어감)
+  function hangOf(el) {
+    const st = el.style || {};
+    const a = /^(\d{1,3}(?:\.\d+)?)mm$/.exec(st.paddingLeft || ''), b = /^-(\d{1,3}(?:\.\d+)?)mm$/.exec(st.textIndent || '');
+    if (!a || !b || +a[1] !== +b[1]) return 0;
+    return +a[1] >= 1 && +a[1] <= 150 ? +a[1] : 0;
+  }
+  function setHang(el, mm) {
+    if (mm) { const v = Math.round(mm * 10) / 10; el.style.paddingLeft = v + 'mm'; el.style.textIndent = -v + 'mm'; }
+    else { el.style.removeProperty('padding-left'); el.style.removeProperty('text-indent'); if (!el.getAttribute('style')) el.removeAttribute('style'); }
   }
   // 이미지 너비는 '본문 너비 대비 %'로만 저장한다 → 여백을 바꿔도 비율이 유지되고 화면·쪽 나눔·출력이 같다
   function imgWidthPct(img) {
@@ -1019,99 +1000,6 @@
       out.push('<p>' + b.join('<br>') + '</p>');
     }
     return out.join('');
-  }
-
-  /* ---------- HTML → 마크다운 (서식 편집 내용을 마크다운 편집으로 넘길 때) ---------- */
-  // 태그나 엔티티로 오해될 수 있는 경우에만 바꿔서, 마크다운 원문이 최대한 읽기 쉽게 한다
-  const escText = (s) => s.replace(/&(?=#?\w+;)/g, '&amp;').replace(/<(?=[a-zA-Z\/!?])/g, '&lt;')
-    .replace(/[\\`*\[\]]/g, '\\$&').replace(/~~/g, '\\~\\~');
-  function wrapMd(mark, x) {
-    if (!x.trim()) return x;
-    const a = x.match(/^\s*/)[0], b = x.match(/\s*$/)[0];
-    return a + mark + x.trim() + mark + b;
-  }
-  function inlineMd(node, br) {
-    let s = '';
-    for (const ch of node.childNodes) {
-      if (ch.nodeType === 3) { s += escText(ch.nodeValue.replace(/\n/g, ' ')); continue; }
-      if (ch.nodeType !== 1) continue;
-      const t = ch.tagName, inner = () => inlineMd(ch, br);
-      switch (t) {
-        case 'BR': s += br; break;
-        case 'STRONG': s += wrapMd('**', inner()); break;
-        case 'EM': s += wrapMd('*', inner()); break;
-        case 'S': s += wrapMd('~~', inner()); break;
-        case 'CODE': s += '`' + ch.textContent.replace(/`/g, '') + '`'; break;
-        case 'A': s += `[${inner()}](${(ch.getAttribute('href') || '').replace(/\)/g, '%29').replace(/\s/g, '%20')})`; break;
-        case 'IMG': { // 크기를 바꾼 이미지는 마크다운에 너비 표기가 없으므로 HTML 태그로 남긴다
-          const pct = imgWidthPct(ch);
-          s += pct ? `<img src="${escMd(ch.getAttribute('src'))}" alt="${escMd(ch.getAttribute('alt') || '')}" style="width:${pct}%">`
-            : `![${escText(ch.getAttribute('alt') || '')}](${ch.getAttribute('src')})`;
-          break;
-        }
-        case 'U': case 'SUB': case 'SUP': { const n = t.toLowerCase(); s += `<${n}>${inner()}</${n}>`; break; }
-        case 'SPAN': { const st = ch.getAttribute('style'); s += st ? `<span style="${escMd(st)}">${inner()}</span>` : inner(); break; }
-        case 'UL': case 'OL': break; // 목록 항목 안의 하위 목록은 listMd에서 처리
-        case 'P': case 'DIV': case 'H2': case 'H3': case 'H4': case 'LI': s += (s && !s.endsWith(br) ? br : '') + inner(); break;
-        default: s += inner();
-      }
-    }
-    return s;
-  }
-  // 줄 맨 앞의 글자가 마크다운 문법으로 오해되지 않도록 막는다
-  const guardLines = (s) => s.split('\n').map((l) => {
-    l = l.replace(/^(\d+)\.(\s)/, '$1\\.$2');
-    return /^(#{1,6}\s|[-+]\s|\||>|-{3,}\s*$)/.test(l) ? '\\' + l : l;
-  }).join('\n');
-  function listMd(list, depth) {
-    const ind = '  '.repeat(depth);
-    const check = list.classList.contains('checklist');
-    let n = parseInt(list.getAttribute('start'), 10) || 1;
-    const lines = [];
-    for (const li of list.children) {
-      if (li.tagName !== 'LI') continue;
-      const marker = list.tagName === 'OL' ? `${n++}.` : '-';
-      const box = check ? (li.getAttribute('data-checked') === 'true' ? '[x] ' : '[ ] ') : '';
-      lines.push(`${ind}${marker} ${box}${inlineMd(li, '<br>').trim()}`);
-      for (const sub of li.children) if (sub.tagName === 'UL' || sub.tagName === 'OL') lines.push(listMd(sub, depth + 1));
-    }
-    return lines.join('\n');
-  }
-  function tableMd(t) {
-    if (t.querySelector('[colspan],[rowspan],td ul,td ol,td table,th ul,th ol')) return t.outerHTML;
-    const rows = [...t.rows].map((r) => [...r.cells].map((c) => inlineMd(c, '<br>').trim().replace(/\|/g, '\\|') || ' '));
-    if (!rows.length) return '';
-    const cols = Math.max(...rows.map((r) => r.length));
-    const line = (r) => '| ' + Array.from({ length: cols }, (_, k) => r[k] || ' ').join(' | ') + ' |';
-    const align = (k) => {
-      const c = (t.rows[1] || t.rows[0]).cells[k];
-      const a = c && c.style.textAlign;
-      return a === 'center' ? ' :---: |' : a === 'right' ? ' ---: |' : ' --- |';
-    };
-    return [line(rows[0]), '|' + Array.from({ length: cols }, (_, k) => align(k)).join(''), ...rows.slice(1).map(line)].join('\n');
-  }
-  function blockMd(el) {
-    const tag = el.tagName;
-    if (tag === 'DIV' && el.classList.contains('pb')) return '\\newpage';
-    if (el.style && /^(center|right|justify)$/.test(el.style.textAlign)) return el.outerHTML; // 정렬은 마크다운에 없어서 HTML로 둔다
-    switch (tag) {
-      case 'P': return !el.textContent.trim() && !el.querySelector('img') ? '<p><br></p>' : guardLines(inlineMd(el, '\n'));
-      case 'H2': case 'H3': case 'H4': return '#'.repeat(+tag[1] - 1) + ' ' + inlineMd(el, ' ').trim();
-      case 'UL': case 'OL': return listMd(el, 0);
-      case 'BLOCKQUOTE': return inlineMd(el, '\n').split('\n').map((l) => '> ' + l).join('\n');
-      case 'PRE': return '```\n' + el.textContent.replace(/\n$/, '') + '\n```';
-      case 'HR': return '---';
-      case 'TABLE': return el.querySelector('colgroup') ? el.outerHTML : tableMd(el); // 열 너비는 마크다운에 없어서 HTML로 둔다
-      default: return el.outerHTML;
-    }
-  }
-  function htmlToMd(html) {
-    const parts = [];
-    for (const el of fragment(html).childNodes) {
-      if (el.nodeType === 1) parts.push(blockMd(el));
-      else if (el.nodeType === 3 && el.nodeValue.trim()) parts.push(escText(el.nodeValue));
-    }
-    return parts.join('\n\n').replace(/(\n\n<p><br><\/p>)+$/, '') + (parts.length ? '\n' : '');
   }
 
   /* ---------- Storage ---------- */
@@ -1959,9 +1847,9 @@
     restore: svg('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>'),
   };
 
-  // 쪽 설정: 여백 · 줄 간격은 막대에서 바로 고르고, 머리글 · 바닥글 · 쪽 번호는 버튼으로 쪽 설정 창을 연다
-  // 서식 · 마크다운 편집 막대에 똑같이 들어간다
-  const PAGE_CONTROLS = `
+  // 쪽 설정: 여백 · 줄 간격은 막대 왼쪽(되돌리기 옆)에서 바로 고르고,
+  // 머리글 · 바닥글 · 쪽 번호는 막대 오른쪽 끝 버튼으로 창을 연다
+  const MARGIN_CONTROL = `
         <label class="tb-lbl" title="A4 여백. 좁힐수록 한 장에 쓰는 공간이 넓어집니다">여백
           <select class="tb-select" id="marginSel" aria-label="A4 여백">
             ${Object.keys(MARGINS).map((k) => `<option value="${k}" title="${MARGINS[k]}mm">${MARGIN_LABELS[k]}</option>`).join('')}
@@ -1971,23 +1859,20 @@
           <select class="tb-select" id="lhSel" aria-label="줄 간격">
             ${LINE_HEIGHTS.map((v) => `<option value="${v}"${v === DEFAULT_LH ? ' title="기본 줄 간격"' : ''}>${lhText(v)}</option>`).join('')}
           </select>
-        </label>
-        <button class="tb text" data-act="page" title="쪽 설정 창: 머리글 · 바닥글 · 쪽 번호 (미리 보기)">${ICON.page}머리글·바닥글</button>`;
+        </label>`;
+  const PAGE_CONTROLS = `
+        <button class="tb text" data-act="page" title="머리글 · 바닥글 · 쪽 번호 정하기 (미리 보기)">${ICON.page}머리글·바닥글</button>`;
 
   /* 서식 도구 막대: 자주 쓰는 순서대로 무리 지어 둔다
-     되돌리기 | 문단 | 글자 크기 | 글자 꾸밈·서식 지우기 | 정렬 | 넣기 | 쪽 설정
+     되돌리기 | 여백 · 줄 간격 | 글자 크기 | 글자 꾸밈·서식 지우기 | 정렬 | 넣기 | 머리글·바닥글
      표 안에 커서가 있으면 표 바로 위에 표 편집 막대(#tblBar)가 뜬다 */
   const FMTBAR = `
     <div class="fmtbar" id="fmtbar" role="toolbar" aria-label="서식">
       <div class="tb-grp">
         <button class="tb" data-fmt="undo" title="실행 취소 (Ctrl+Z)" aria-label="실행 취소">${ICON.undo}</button>
-        <button class="tb" data-fmt="redo" title="다시 실행 (Ctrl+Y)" aria-label="다시 실행">${ICON.redo}</button>
+        <button class="tb" data-fmt="redo" title="다시 실행 (Ctrl+Y · Ctrl+Shift+Z)" aria-label="다시 실행">${ICON.redo}</button>
       </div>
-      <div class="tb-grp">
-        <select class="tb-select tb-block" id="blockSel" title="문단 스타일" aria-label="문단 스타일">
-          <option value="p">본문</option><option value="h2">제목 1</option><option value="h3">제목 2</option>
-          <option value="h4">제목 3</option><option value="blockquote">인용</option><option value="pre">코드</option>
-        </select>
+      <div class="tb-grp tb-page">${MARGIN_CONTROL}
       </div>
       <div class="tb-grp tb-size">
         <button class="tb" data-fmt="sizeDown" title="글자 작게 (Ctrl+Shift+&lt;)" aria-label="글자 작게">−</button>
@@ -2024,6 +1909,9 @@
     </div>
     <div class="tbl-bar" id="tblBar" role="toolbar" aria-label="표 편집" hidden>
       <span class="tbl-lbl">${ICON.table}표</span>
+      <button class="tb text" data-fmt="hdrRow" title="첫 행을 머리글로 (굵게 · 회색 바탕). 다시 누르면 해제">머리글 행</button>
+      <button class="tb text" data-fmt="hdrCol" title="첫 열을 머리글로 (굵게 · 회색 바탕). 다시 누르면 해제">머리글 열</button>
+      <span class="sep"></span>
       <button class="tb text" data-fmt="rowAbove" title="위에 행 넣기">위에 행</button>
       <button class="tb text" data-fmt="rowAdd" title="아래에 행 넣기">아래에 행</button>
       <button class="tb text" data-fmt="colLeft" title="왼쪽에 열 넣기">왼쪽에 열</button>
@@ -2039,24 +1927,9 @@
   const backBtn = `<button class="icon-btn back-btn" data-act="back" aria-label="목록으로">${ICON.back}</button>`;
   const printBtn = (primary) => `<button class="btn${primary ? ' primary' : ''}" data-act="print" title="출력 (Ctrl+P)">${ICON.print}<span class="btn-label">출력</span></button>`;
 
-  const MDBAR = `
-    <div class="mdbar">
-      <div class="seg md-tabs" role="tablist">
-        <button data-tab="write">작성</button><button data-tab="preview">A4 보기</button>
-      </div>
-      <button class="btn small" data-act="mdpb" title="커서 위치에서 다음 장으로 넘기기">쪽 나눔</button>
-      <span class="tb-page">${PAGE_CONTROLS}</span>
-      <span class="md-hints"><code># 제목</code> <code>**굵게**</code> <code>*기울임*</code> <code>~~취소선~~</code>
-        <code>| 표 | 칸 |</code> <code>\`\`\` 코드</code> <code>[링크](https://)</code> <code>&gt; 인용</code></span>
-    </div>`;
-
   function editToolbar() {
     return `
       <div class="toolbar editing">${backBtn}
-        <div class="seg" role="tablist" aria-label="편집 방식">
-          <button data-mode="rich" class="${state.mode === 'rich' ? 'active' : ''}" title="워드처럼 A4 위에서 바로 편집">서식</button>
-          <button data-mode="md" class="${state.mode === 'md' ? 'active' : ''}" title="마크다운으로 편집하고 오른쪽에서 A4로 확인">마크다운</button>
-        </div>
         <span class="info" id="pageInfo"></span>
         <span class="status" id="saveStatus"></span>
         <div class="spacer"></div>
@@ -2081,7 +1954,7 @@
         <h1>사용법</h1>
         <p class="muted" style="color:var(--muted)">문서를 A4 용지 단위로 정리하고, 화면에 보이는 그대로 출력하는 notes 앱입니다.</p>
         <div class="toc">
-          ${[['start', '시작하기'], ['screen', '화면 구성'], ['edit', '편집 방식'], ['rich', '서식 도구'], ['md', '마크다운'], ['a4', 'A4와 출력'], ['share', '공유 · 기록 · 휴지통'], ['keys', '단축키'], ['save', '저장과 백업']]
+          ${[['start', '시작하기'], ['screen', '화면 구성'], ['edit', '편집 방식'], ['rich', '서식 도구'], ['a4', 'A4와 출력'], ['share', '공유 · 기록 · 휴지통'], ['keys', '단축키'], ['save', '저장과 백업']]
             .map(([id, t]) => `<button data-goto="h-${id}">${t}</button>`).join('')}
         </div>
 
@@ -2107,37 +1980,24 @@
         </tbody></table>
 
         ${sec('edit', '편집 방식')}
-        <p>편집 화면 왼쪽 위에서 두 방식 중 하나를 고릅니다. 편집 도중에 바꿔도 내용은 그대로 이어지고, 마지막으로 고른 방식이 다음에도 열립니다.</p>
+        <p>워드처럼 A4 용지 위에서 바로 편집합니다. 주황색 점선은 다음 장이 시작되는 위치입니다. 도구 막대 대신 키보드로도 서식을 넣을 수 있습니다.</p>
         <table><tbody>
-          <tr><th>서식</th><td>워드처럼 A4 용지 위에서 바로 편집합니다. 주황색 점선은 다음 장이 시작되는 위치입니다.</td></tr>
-          <tr><th>마크다운</th><td>왼쪽에 마크다운으로 쓰고 오른쪽에서 실제 A4 장을 확인합니다. 화면이 좁으면 작성 / A4 보기 탭으로 바뀝니다.</td></tr>
+          <tr><th>쓰는 법</th><th>결과</th></tr>
+          <tr><td>문단 맨 앞에서 <code>#</code> <code>##</code> <code>###</code> 다음 스페이스</td><td>제목 1 · 제목 2 · 제목 3. 바로 다음에 <kbd>Backspace</kbd>를 누르면 <code>#</code> 글자로 되돌아갑니다.</td></tr>
+          <tr><td>첫 줄의 원하는 위치에서 <kbd>Shift</kbd>+<kbd>Tab</kbd></td><td><strong>내어쓰기</strong> (한글과 같음): 그 문단의 둘째 줄부터 커서 위치에 맞춰 시작합니다. 다른 위치에서 다시 누르면 위치가 바뀌고, 문단 맨 앞에서 누르면 풀립니다.</td></tr>
         </tbody></table>
 
         ${sec('rich', '서식 도구')}
         <table><tbody>
-          <tr><th>문단</th><td>본문, 제목 1~3, 인용, 코드 블록</td></tr>
+          <tr><th>제목</th><td>문단 맨 앞에서 <code>#</code> <code>##</code> <code>###</code> 다음 스페이스 → 제목 1 · 2 · 3</td></tr>
           <tr><th>글자</th><td>글자 크기(− / 크기 목록 / +), 굵게, 기울임, 밑줄, 취소선, 글자색, 형광펜</td></tr>
           <tr><th>정렬</th><td>왼쪽, 가운데, 오른쪽, 양쪽. 지금 문단의 정렬 버튼이 켜져 보입니다.</td></tr>
           <tr><th>삽입</th><td>링크, 이미지(붙여넣기 · 끌어놓기도 가능), 표, 구분선, 쪽 나눔</td></tr>
           <tr><th>이미지</th><td>이미지를 누르면 모서리 손잡이가 나옵니다. 끌어서 크기를 바꾸고, 막대에서 25% · 50% · 75% · 100%를 고르거나 지웁니다.</td></tr>
-          <tr><th>표 편집</th><td>커서를 표 안에 두면 표 바로 위에 <strong>표 막대</strong>가 뜹니다. 위/아래에 행, 왼쪽/오른쪽에 열 넣기, 행 · 열 삭제, 열 너비 같게, 표 삭제를 합니다. 열 경계를 끌면 <strong>열 너비</strong>를 바꿀 수 있습니다.</td></tr>
-          <tr><th>쪽 설정</th><td>도구 막대 오른쪽 끝(마크다운 편집 막대에도 있음). <strong>여백</strong>(보통 20mm · 좁게 12.7mm · 아주 좁게 8mm)과 <strong>줄 간격</strong>(1.0 ~ 2.0, 기본 1.7)은 막대에서 바로 고릅니다. <strong>머리글·바닥글</strong> 버튼은 쪽 설정 창을 열어 <strong>머리글</strong>(각 장 위쪽 가운데), <strong>바닥글</strong>(아래쪽 왼쪽: 자동=제목, 빈 문서는 첫 줄 · 직접 입력 · 없음), <strong>쪽 번호</strong>(1 / 3 · 1 · - 1 - · 없음)를 정합니다. 창에서는 고르는 대로 작은 A4 그림이 바뀌어 미리 볼 수 있고, 모두 출력에도 그대로 반영됩니다.</td></tr>
+          <tr><th>표 편집</th><td>커서를 표 안에 두면 표 바로 위에 <strong>표 막대</strong>가 뜹니다. <strong>머리글 행 · 머리글 열</strong>(첫 행 · 첫 열을 굵게 · 회색 바탕으로, 둘 다 켤 수 있음), 위/아래에 행, 왼쪽/오른쪽에 열 넣기, 행 · 열 삭제, 열 너비 같게, 표 삭제를 합니다. 열 경계를 끌면 <strong>열 너비</strong>를 바꿀 수 있습니다.</td></tr>
+          <tr><th>쪽 설정</th><td><strong>여백</strong>(보통 20mm · 좁게 12.7mm · 아주 좁게 8mm)과 <strong>줄 간격</strong>(1.0 ~ 2.0, 기본 1.7)은 도구 막대 왼쪽에서 바로 고릅니다. 오른쪽 끝 <strong>머리글·바닥글</strong> 버튼은 창을 열어 <strong>머리글</strong>(각 장 위쪽 가운데), <strong>바닥글</strong>(아래쪽 왼쪽: 자동=제목, 빈 문서는 첫 줄 · 직접 입력 · 없음), <strong>쪽 번호</strong>(1 / 3 · 1 · - 1 - · 없음)를 정합니다. 창에서는 고르는 대로 작은 A4 그림이 바뀌어 미리 볼 수 있고, 모두 출력에도 그대로 반영됩니다.</td></tr>
         </tbody></table>
         <p>다른 웹페이지나 문서에서 복사한 내용은 굵게 · 색 · 표 · 목록만 남기고 정리해서 붙여넣습니다.</p>
-
-        ${sec('md', '마크다운')}
-        <table><tbody>
-          <tr><th>쓰는 법</th><th>결과</th></tr>
-          <tr><td><code># 제목</code> <code>## 제목</code> <code>### 제목</code></td><td>제목 1~3</td></tr>
-          <tr><td><code>**굵게**</code> <code>*기울임*</code> <code>~~취소선~~</code> <code>\`코드\`</code></td><td>글자 서식</td></tr>
-          <tr><td><code>- 목록</code> <code>1. 번호</code></td><td>목록 (공백 2칸 들여쓰기 = 하위 목록)</td></tr>
-          <tr><td><code>- [ ] 할 일</code> <code>- [x] 완료</code></td><td>체크리스트</td></tr>
-          <tr><td><code>| 칸 | 칸 |</code> 다음 줄 <code>| --- | ---: |</code></td><td>표 (<code>:---:</code> 가운데, <code>---:</code> 오른쪽)</td></tr>
-          <tr><td><code>&gt; 인용</code> <code>---</code></td><td>인용, 구분선</td></tr>
-          <tr><td><code>[글자](https://...)</code> <code>![](이미지 주소)</code></td><td>링크, 이미지</td></tr>
-          <tr><td><code>\\newpage</code></td><td>쪽 나눔</td></tr>
-          <tr><td><code>&lt;span style="color: red; font-size: 14pt"&gt;</code></td><td>색 · 크기처럼 마크다운에 없는 서식</td></tr>
-        </tbody></table>
 
         ${sec('a4', 'A4와 출력')}
         <ul>
@@ -2162,12 +2022,14 @@
           <tr><td><kbd>Enter</kbd></td><td>편집 시작 (보기 화면 · 목록에서)</td></tr>
           <tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd></td><td>저장하고 계속 편집</td></tr>
           <tr><td><kbd>F5</kbd></td><td>편집 중: 커서 위치에 지금 시각 넣기 (예: 2026-12-02 15:15). 편집 중이 아니면 새로 고침</td></tr>
+          <tr><td><kbd>Shift</kbd>+<kbd>Tab</kbd></td><td>내어쓰기: 문단의 둘째 줄부터 커서 위치에 맞추기 (문단 맨 앞에서 누르면 해제)</td></tr>
+          <tr><td><code>#</code> + 스페이스</td><td>문단 맨 앞에서: 제목 1 (<code>##</code> 제목 2, <code>###</code> 제목 3)</td></tr>
           <tr><td><kbd>Esc</kbd></td><td>편집 취소 · 창 닫기</td></tr>
           <tr><td><kbd>Delete</kbd></td><td>목록에서 고른 note를 휴지통으로</td></tr>
           <tr><td><kbd>Ctrl</kbd>+<kbd>P</kbd></td><td>출력</td></tr>
           <tr><td><kbd>Ctrl</kbd>+<kbd>B</kbd> / <kbd>I</kbd> / <kbd>U</kbd></td><td>굵게 / 기울임 / 밑줄</td></tr>
           <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>&lt;</kbd> <kbd>&gt;</kbd></td><td>글자 작게 / 크게</td></tr>
-          <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd></td><td>실행 취소 / 다시 실행</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd> (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd>)</td><td>실행 취소 / 다시 실행. 글자뿐 아니라 표 행·열 · 머리글, 내어쓰기, 이미지 크기도 되돌립니다</td></tr>
         </tbody></table>
 
         ${sec('save', '저장과 백업')}
@@ -2196,23 +2058,6 @@
     const main = $('#main');
     if (!n) { state.view = 'empty'; return renderEmpty(); }
     const blank = n.layout === 'blank'; // 빈 문서는 제목·날짜 칸이 없다
-    if (state.editing && state.mode === 'md') {
-      main.innerHTML = `
-        ${editToolbar()}
-        ${MDBAR}
-        <div class="workspace md tab-${state.tab}" id="workspace">
-          <div class="md-pane">
-            ${blank ? '' : '<input id="edTitle" class="md-title" placeholder="제목" aria-label="제목" autocomplete="off">'}
-            <textarea id="mdText" class="field md-text" spellcheck="false" placeholder="마크다운으로 작성하세요" aria-label="내용"></textarea>
-          </div>
-          <div class="desk"><div class="sheets" id="sheets"></div></div>
-        </div>`;
-      if (!blank) $('#edTitle').value = state.edit.title;
-      $('#mdText').value = state.md.text;
-      syncPageControls();
-      showTab(state.tab);
-      return;
-    }
     if (state.editing) {
       main.innerHTML = `
         ${editToolbar()}
@@ -2244,6 +2089,7 @@
       syncPageControls();
       updateEdHead();
       savedRange = null;
+      histReset();
       fit();
       updatePreview();
       return;
@@ -2275,21 +2121,14 @@
     const t = $('#edTitle');
     const title = t ? (t.tagName === 'INPUT' ? t.value : t.textContent).replace(/\s+/g, ' ').trim() : '';
     const layout = current() ? current().layout : 'doc';
-    let html;
-    if (state.mode === 'md') {
-      const v = $('#mdText').value;
-      // 마크다운을 고치지 않았다면 변환 손실 없이 원래 HTML을 그대로 쓴다
-      html = state.md && v === state.md.text ? state.md.html : sanitizeHtml(mdToHtml(v));
-    } else {
-      html = sanitizeHtml($('#edBody').innerHTML);
-    }
+    const html = sanitizeHtml($('#edBody').innerHTML);
     const e = state.edit || {};
     return { title, html, layout, margin: e.margin || 'normal', lineHeight: lineHeightOf(e), ...pageMeta(e), updatedAt: Date.now() };
   }
   // 머리글·바닥글·쪽 번호 (문서마다)
   const pageMeta = (p) => ({ header: (p && p.header) || '', footer: p && p.footer !== undefined ? p.footer : null, pageNum: (p && p.pageNum) || 'total' });
   const sameMeta = (a, b) => a.header === b.header && a.footer === b.footer && a.pageNum === b.pageNum;
-  const editorOpen = () => !!($('#edBody') || $('#mdText'));
+  const editorOpen = () => !!$('#edBody');
   // 막대의 여백 · 줄 간격 고르기를 지금 문서 값에 맞춘다
   function syncPageControls() {
     if ($('#marginSel')) $('#marginSel').value = (state.edit && state.edit.margin) || 'normal';
@@ -2302,7 +2141,7 @@
     if (paper) paper.setAttribute('style', pageVars(state.edit));
     updateEdHead();
     updatePreview();
-    if (state.mode === 'rich' && $('#edBody')) $('#edBody').focus({ preventScroll: true });
+    if ($('#edBody')) $('#edBody').focus({ preventScroll: true });
   }
   // 서식 편집 용지 위쪽 여백에 머리글을 미리 보여 준다
   function updateEdHead() {
@@ -2318,19 +2157,15 @@
   function openPageSetup() {
     if (!state.editing) return;
     $('#pop').hidden = true;
-    const e = state.edit, m = pageMeta(e);
+    const m = pageMeta(state.edit);
     const blank = current() && current().layout === 'blank';
     const seg = (name, items, cur) => `<div class="opt-seg" role="radiogroup" data-seg="${name}">${items.map(([v, label, sub]) =>
       `<button type="button" role="radio" data-v="${v}" aria-checked="${String(v) === String(cur)}">${label}${sub ? `<small>${sub}</small>` : ''}</button>`).join('')}</div>`;
     openModal({
-      title: '쪽 설정', width: 560, kind: 'page',
+      title: '머리글 · 바닥글', width: 560, kind: 'page',
       body: `
         <div class="ps">
           <div class="ps-form">
-            <div class="form-row">여백 <small>좁힐수록 한 장에 더 많이 들어갑니다</small>
-              ${seg('margin', Object.keys(MARGINS).map((k) => [k, MARGIN_LABELS[k], MARGINS[k] + 'mm']), e.margin || 'normal')}</div>
-            <div class="form-row">줄 간격
-              ${seg('lh', LINE_HEIGHTS.map((v) => [v, lhText(v), v === DEFAULT_LH ? '기본' : '']), lineHeightOf(e))}</div>
             <label class="form-row">머리글 <small>각 장 위쪽 가운데</small>
               <input class="field" id="psHeader" maxlength="100" placeholder="비우면 없음" value="${esc(m.header)}" autocomplete="off"></label>
             <div class="form-row">바닥글 <small>각 장 아래쪽 왼쪽</small>
@@ -2361,8 +2196,8 @@
     const pick = (name) => { const b = $(`[data-seg="${name}"] [aria-checked="true"]`); return b ? b.dataset.v : null; };
     const mode = pick('foot'), custom = oneLine($('#psFooter').value);
     return {
-      margin: MARGINS[pick('margin')] ? pick('margin') : 'normal',
-      lineHeight: parseFloat(pick('lh')) || DEFAULT_LH,
+      margin: (state.edit && state.edit.margin) || 'normal', // 여백 · 줄 간격은 도구 막대에서 고른 값 (미리보기용)
+      lineHeight: lineHeightOf(state.edit),
       header: oneLine($('#psHeader').value),
       footer: mode === 'auto' || (mode === 'custom' && !custom) ? null : mode === 'none' ? '' : custom,
       footMode: mode,
@@ -2392,44 +2227,12 @@
     changePageSetting(patch);
     syncPageControls();
     closeModal();
-    toast('쪽 설정을 바꿨습니다. 저장해야 남습니다 (Ctrl+S).');
-  }
-  function enterMd(html) { state.md = { text: htmlToMd(html), html }; }
-  function switchMode(mode) {
-    if (mode === state.mode || !state.editing) return;
-    const d = draft();
-    state.edit = { ...state.edit, title: d.title, html: d.html };
-    if (mode === 'md') enterMd(d.html); else state.md = null;
-    state.mode = mode;
-    state.tab = 'write';
-    try { localStorage.setItem(MODE_KEY, mode); } catch (e) {}
-    renderMain();
-    focusEditor();
+    toast('머리글 · 바닥글을 바꿨습니다. 저장해야 남습니다 (Ctrl+S).');
   }
   function focusEditor() {
-    if (state.mode === 'md') { const ta = $('#mdText'); ta.focus({ preventScroll: true }); ta.setSelectionRange(0, 0); ta.scrollTop = 0; return; }
     const b = $('#edBody');
     b.focus({ preventScroll: true });
     placeCaret(b.firstElementChild || b, true);
-  }
-  function showTab(tab) {
-    state.tab = tab;
-    const ws = $('#workspace');
-    if (!ws) return;
-    ws.classList.remove('tab-write', 'tab-preview');
-    ws.classList.add('tab-' + tab);
-    document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
-    updatePreview();
-  }
-  function insertMdPageBreak() {
-    const ta = $('#mdText');
-    const s = ta.selectionStart, e = ta.selectionEnd, v = ta.value;
-    const before = v.slice(0, s), after = v.slice(e);
-    const ins = (before && !before.endsWith('\n') ? '\n' : '') + '\\newpage\n';
-    ta.value = before + ins + after;
-    ta.selectionStart = ta.selectionEnd = s + ins.length;
-    ta.focus();
-    updatePreview();
   }
   function setupEditorDom() {
     const b = $('#edBody');
@@ -2452,12 +2255,6 @@
     const r = paginate(html, blank, d);
     $('#pageInfo').textContent = `A4 · ${r.pages.length}쪽`;
     updateStatus();
-    if (state.mode === 'md') { // 마크다운 편집: 오른쪽에 실제 A4 장을 그대로 보여준다
-      renderSheets($('#sheets'), r.pages, footLabel(d), blank, d);
-      fit();
-      if (r.pending && !retry) waitImages(html, () => { if (state.editing && state.mode === 'md') updatePreview(true); });
-      return;
-    }
     const MM = SHEET_W / 210;
     $('#markers').innerHTML = r.pages.slice(1).map((p, i) =>
       `<div class="pmark" style="top:${(marginMm(d) * MM + p.y - 1.6 * MM).toFixed(1)}px"><span>${i + 2}쪽</span></div>`).join('');
@@ -2491,8 +2288,9 @@
       placeCaret(b.lastElementChild || b, false);
     }
   }
-  function afterEdit() { setupEditorDom(); schedulePreview(); updateToolbarState(); }
+  function afterEdit() { setupEditorDom(); schedulePreview(); updateToolbarState(); histPush(); }
   function exec(cmd, val = null) {
+    histFlush();
     restoreRange();
     try { document.execCommand('styleWithCSS', false, true); } catch (e) {}
     document.execCommand(cmd, false, val);
@@ -2500,7 +2298,7 @@
   }
 
   /* F5 = 지금 시각 넣기 (메모장처럼). 모양: 2026-12-02 15:15
-     편집 중일 때만 동작한다. 커서가 있는 칸(본문 · 제목 · 마크다운 · 창 안의 입력 칸)에 넣고, Ctrl+Z로 되돌릴 수 있다 */
+     편집 중일 때만 동작한다. 커서가 있는 칸(본문 · 제목 · 창 안의 입력 칸)에 넣고, Ctrl+Z로 되돌릴 수 있다 */
   const nowStamp = () => {
     const d = new Date(), p = (n) => String(n).padStart(2, '0');
     return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
@@ -2516,8 +2314,157 @@
       return;
     }
     if (!$('#modal').hidden || !$('#dlg').hidden) return; // 창이 열려 있는데 입력 칸이 아니면 넣지 않는다
-    if (state.mode === 'md' && $('#mdText')) { $('#mdText').focus(); document.execCommand('insertText', false, text); return; }
     if ($('#edBody')) exec('insertText', text); // 서식 편집: 마지막 커서 위치에
+  }
+
+  /* ---------- 편집 기록 (실행 취소 · 다시 실행) ----------
+     브라우저 기본 실행 취소는 표 · 내어쓰기 · 이미지 크기 · 머리글처럼 코드가 직접 바꾼 내용을 기록하지 못한다.
+     그래서 본문 상태(HTML + 커서 자리)를 직접 쌓아 두고 Ctrl+Z / Ctrl+Y(Ctrl+Shift+Z)와 막대의 되돌리기 버튼으로 오간다.
+     글자 입력은 0.6초 쉬거나 2초가 지나거나 Enter를 치면 한 단계, 버튼 · 단축키로 바꾼 서식은 바로 한 단계 (afterEdit) */
+  const hist = { stack: [], i: -1, timer: 0, since: 0, restoring: false };
+  const HIST_MAX = 200, HIST_CHARS = 30e6; // 단계 수 · 글자 수 한도 (넘으면 오래된 것부터 버림)
+  function nodePath(n) {
+    const b = $('#edBody'), path = [];
+    while (n && n !== b) { if (!n.parentNode) return null; path.unshift([...n.parentNode.childNodes].indexOf(n)); n = n.parentNode; }
+    return n ? path : null;
+  }
+  const nodeAt = (path) => path.reduce((n, k) => (n ? n.childNodes[k] : null), $('#edBody'));
+  function selSnap() {
+    const b = $('#edBody'), s = getSelection();
+    if (!b || !s.rangeCount || !b.contains(s.anchorNode) || !b.contains(s.focusNode)) return null;
+    const a = nodePath(s.anchorNode), f = nodePath(s.focusNode);
+    return a && f ? { a, ao: s.anchorOffset, f, fo: s.focusOffset } : null;
+  }
+  function histReset() {
+    clearTimeout(hist.timer); hist.timer = 0;
+    const b = $('#edBody');
+    hist.stack = b ? [{ html: b.innerHTML, sel: null }] : [];
+    hist.i = hist.stack.length - 1;
+  }
+  function histPush() { // 지금 본문을 한 단계로 남긴다 (바뀐 게 없으면 커서 자리만 갱신)
+    clearTimeout(hist.timer); hist.timer = 0;
+    const b = $('#edBody');
+    if (!b || hist.restoring || hist.i < 0) return;
+    const html = b.innerHTML, sel = selSnap(), cur = hist.stack[hist.i];
+    if (cur.html === html) { if (sel) cur.sel = sel; return; }
+    hist.stack.length = hist.i + 1; // 되돌린 뒤 새로 고치면 '다시 실행'할 단계는 버린다
+    hist.stack.push({ html, sel });
+    let total = hist.stack.reduce((n, e) => n + e.html.length, 0);
+    while (hist.stack.length > 2 && (hist.stack.length > HIST_MAX || total > HIST_CHARS)) total -= hist.stack.shift().html.length;
+    hist.i = hist.stack.length - 1;
+  }
+  const histFlush = () => { if (hist.timer) histPush(); }; // 입력 중이던 글자를 먼저 한 단계로
+  function histLater() {
+    if (!hist.timer) hist.since = Date.now();
+    clearTimeout(hist.timer);
+    hist.timer = Date.now() - hist.since > 2000 ? 0 : setTimeout(histPush, 600);
+    if (!hist.timer) histPush();
+  }
+  function histGo(d) {
+    const b = $('#edBody');
+    if (!b) return;
+    histFlush();
+    const j = hist.i + d, e = hist.stack[j];
+    if (!e) { toast(d < 0 ? '더 되돌릴 내용이 없습니다.' : '다시 실행할 내용이 없습니다.'); return; }
+    hist.i = j;
+    hist.restoring = true;
+    hideImgSel();
+    b.innerHTML = e.html;
+    setupEditorDom();
+    e.html = b.innerHTML;
+    b.focus({ preventScroll: true });
+    const s = getSelection(), len = (n) => (n.nodeType === 3 ? n.length : n.childNodes.length);
+    const a = e.sel && nodeAt(e.sel.a), f = e.sel && nodeAt(e.sel.f);
+    try {
+      if (a && f) s.setBaseAndExtent(a, Math.min(e.sel.ao, len(a)), f, Math.min(e.sel.fo, len(f)));
+      else placeCaret(b.lastElementChild || b, false);
+    } catch (err) { placeCaret(b.lastElementChild || b, false); }
+    const el = s.anchorNode && (s.anchorNode.nodeType === 1 ? s.anchorNode : s.anchorNode.parentElement);
+    if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
+    savedRange = s.rangeCount ? s.getRangeAt(0).cloneRange() : null;
+    hist.restoring = false;
+    schedulePreview();
+    updateToolbarState();
+  }
+
+  /* 빠른 제목: 문단 맨 앞에서 "# " "## " "### " → 제목 1 · 2 · 3 (h2 · h3 · h4, 문단 스타일 고르기와 같은 결과).
+     바로 다음 Backspace면 "# " 글자로 되돌린다. 일반 문단에서만 (표 · 인용 · 코드 블록 · 목록 안은 그대로) */
+  let autoHead = null, skipAuto = false; // autoHead: { el: 바꾼 제목, mark: "# " }
+  function autoHeading(e) {
+    autoHead = null;
+    if (skipAuto || e.inputType !== 'insertText' || e.isComposing || !/[ \u00a0]$/.test(e.data || '')) return; // \uc2a4\ud398\uc774\uc2a4\ub85c \ub05d\ub098\ub294 \uc785\ub825 (\ud55c \ubc88\uc5d0 "# "\uac00 \ub4e4\uc5b4\uc640\ub3c4)
+    const b = $('#edBody'), s = getSelection();
+    if (!b || !s.rangeCount || !s.isCollapsed) return;
+    const blk = selClosest('p');
+    if (!blk || blk.parentElement !== b) return;
+    const r = document.createRange();
+    r.setStart(blk, 0);
+    r.setEnd(s.anchorNode, s.anchorOffset);
+    const m = /^(#{1,3})[ \u00a0]$/.exec(r.toString());
+    if (!m) return;
+    histPush(); // Ctrl+Z 한 번이면 "# " 글자로 돌아가게
+    const mm = hangOf(blk);
+    s.removeAllRanges(); s.addRange(r);
+    document.execCommand('delete');
+    const tag = 'h' + (m[1].length + 1);
+    document.execCommand('formatBlock', false, `<${tag}>`);
+    const h = selClosest(tag);
+    if (h && mm) setHang(h, mm);
+    if (h) autoHead = { el: h, mark: m[1] + ' ' };
+    afterEdit();
+  }
+  function undoAutoHeading() {
+    const a = autoHead;
+    autoHead = null;
+    const s = getSelection();
+    if (!a || !a.el.isConnected || !s.rangeCount || !s.isCollapsed || selClosest('h2,h3,h4') !== a.el) return false;
+    const r = document.createRange();
+    r.setStart(a.el, 0);
+    r.setEnd(s.anchorNode, s.anchorOffset);
+    if (r.toString()) return false; // 제목 맨 앞에서만
+    histFlush();
+    document.execCommand('formatBlock', false, '<p>');
+    skipAuto = true; // 되돌려 넣는 "# "가 다시 제목으로 바뀌지 않게
+    document.execCommand('insertText', false, a.mark);
+    skipAuto = false;
+    afterEdit();
+    return true;
+  }
+
+  /* 내어쓰기 (한글의 Shift+Tab): 커서가 있는 가로 위치에 문단의 둘째 줄부터를 맞춘다.
+     다른 위치에서 다시 누르면 그 위치로 바뀌고, 문단 맨 앞에서 누르면 푼다.
+     값은 mm로 저장해서 화면 · 쪽 나눔 · 출력 · 다른 기기에서 같은 자리가 된다 (setHang) */
+  function hangIndent() {
+    const b = $('#edBody'), s = getSelection();
+    if (!b || !s.rangeCount) return;
+    histFlush();
+    const blk = selClosest('p,h2,h3,h4');
+    if (!blk || blk.parentElement !== b) { toast('내어쓰기는 일반 문단과 제목에서 쓸 수 있습니다.'); return; }
+    if (/^(center|right)$/.test(getComputedStyle(blk).textAlign)) { toast('가운데 · 오른쪽 정렬 문단에는 내어쓰기를 할 수 없습니다.'); return; }
+    const caret = s.getRangeAt(0).cloneRange();
+    caret.collapse(true);
+    const before = document.createRange();
+    before.setStart(blk, 0);
+    before.setEnd(caret.startContainer, caret.startOffset);
+    let mm = 0;
+    if (before.toString()) {
+      let x = null;
+      const cr = caret.getClientRects()[0];
+      if (cr) x = cr.left;
+      else if (caret.startContainer.nodeType === 3 && caret.startOffset > 0) { // 커서 바로 앞 글자의 오른쪽 끝
+        const r = document.createRange();
+        r.setStart(caret.startContainer, caret.startOffset - 1);
+        r.setEnd(caret.startContainer, caret.startOffset);
+        const rs = r.getClientRects(); if (rs.length) x = rs[rs.length - 1].right;
+      } else { const rs = before.getClientRects(); if (rs.length) x = rs[rs.length - 1].right; }
+      if (x == null) return;
+      const br = blk.getBoundingClientRect(), zoom = br.width / blk.offsetWidth || 1; // 화면 배율(zoom)을 빼고 잰다
+      const px = (x - br.left) / zoom, MMPX = 96 / 25.4;
+      mm = Math.min(px, blk.offsetWidth - 20 * MMPX) / MMPX; // 줄 끝 20mm는 남긴다
+    }
+    setHang(blk, mm >= 1 ? mm : 0);
+    toast(mm >= 1 ? `내어쓰기: 둘째 줄부터 ${Math.round(mm * 10) / 10}mm` : '내어쓰기를 풀었습니다.');
+    afterEdit();
   }
 
   function updateToolbarState() {
@@ -2527,9 +2474,6 @@
       try { on = document.queryCommandState(b.dataset.state); } catch (e) {}
       b.classList.toggle('on', on);
     });
-    let v = '';
-    try { v = (document.queryCommandValue('formatBlock') || '').toLowerCase().replace(/[<>]/g, ''); } catch (e) {}
-    $('#blockSel').value = ['h2', 'h3', 'h4', 'blockquote', 'pre'].includes(v) ? v : 'p';
     const pt = currentPt();
     $('#sizeSel').value = FONT_SIZES.includes(pt) ? String(pt) : '';
     placeTblBar();
@@ -2543,6 +2487,9 @@
     const table = state.editing && selClosest('table');
     if (!table || !table.isConnected) { bar.hidden = true; return; }
     bar.hidden = false;
+    const hs = hdrState(table);
+    bar.querySelector('[data-fmt="hdrRow"]').classList.toggle('on', hs.hr);
+    bar.querySelector('[data-fmt="hdrCol"]').classList.toggle('on', hs.hc);
     const r = table.getBoundingClientRect(), top0 = fb.getBoundingClientRect().bottom + 6;
     const h = bar.offsetHeight, w = bar.offsetWidth;
     const top = Math.max(top0, r.top - h - 6);
@@ -2568,6 +2515,7 @@
   function applyFontSize(pt) {
     if (!pt) return;
     pendingPt = pt;
+    histFlush();
     restoreRange();
     try { document.execCommand('styleWithCSS', false, true); } catch (e) {}
     document.execCommand('fontSize', false, '7');
@@ -2676,10 +2624,49 @@
     if (nb) nb.style.width = ((parseFloat(nb.style.width) || 0) + w).toFixed(1) + '%';
     cols[idx].remove();
   }
+  /* 머리글 행(첫 행) · 머리글 열(첫 열): 그 칸들을 th로 바꾼다. 둘 다 켜면 왼쪽 위 칸은 둘에 함께 속한다 */
+  function hdrState(table) {
+    const rows = [...table.rows];
+    const hr = !!rows[0] && rows[0].cells.length > 0 && [...rows[0].cells].every((c) => c.tagName === 'TH');
+    const hc = rows.length > 1 && rows.every((r) => r.cells[0] && r.cells[0].tagName === 'TH');
+    return { hr, hc };
+  }
+  function setCellTag(cell, tag) {
+    if (cell.tagName === tag.toUpperCase()) return;
+    const n = document.createElement(tag);
+    for (const a of cell.attributes) n.setAttribute(a.name, a.value);
+    while (cell.firstChild) n.appendChild(cell.firstChild);
+    cell.replaceWith(n);
+  }
+  function applyHeaders(table, hr, hc) {
+    [...table.rows].forEach((row, i) => [...row.cells].forEach((c, k) => setCellTag(c, (hr && i === 0) || (hc && k === 0) ? 'th' : 'td')));
+  }
   function tableOp(op) {
     const cell = selClosest('td,th');
     if (!cell) return;
+    histFlush();
     const tr = cell.parentElement, table = cell.closest('table'), idx = cell.cellIndex;
+    const hs = hdrState(table), ri = tr.rowIndex;
+    // 칸을 th ↔ td로 바꾸면 커서가 칸 밖으로 밀려나므로, 작업 뒤 원래 글자 자리(없으면 같은 칸)로 되돌린다
+    const s0 = getSelection(), keep = s0.rangeCount ? [s0.anchorNode, s0.anchorOffset] : null;
+    const restoreCaret = (ci) => {
+      if (!table.isConnected) return;
+      const s = getSelection();
+      if (s.rangeCount && s.anchorNode.nodeType === 3 && table.contains(s.anchorNode)) return;
+      if (keep && keep[0].nodeType === 3 && keep[0].isConnected && table.contains(keep[0])) {
+        const r = document.createRange(); r.setStart(keep[0], Math.min(keep[1], keep[0].length)); r.collapse(true);
+        s.removeAllRanges(); s.addRange(r); return;
+      }
+      const c = table.rows[Math.min(ri, table.rows.length - 1)];
+      const cell = c && c.cells[Math.min(ci, c.cells.length - 1)];
+      if (cell) placeCaret(cell, false);
+    };
+    if (op === 'hdrRow' || op === 'hdrCol') {
+      applyHeaders(table, op === 'hdrRow' ? !hs.hr : hs.hr, op === 'hdrCol' ? !hs.hc : hs.hc);
+      restoreCaret(idx);
+      afterEdit();
+      return;
+    }
     const newRow = () => {
       const row = document.createElement('tr');
       for (let i = 0; i < tr.cells.length; i++) { const td = document.createElement('td'); td.innerHTML = '<br>'; row.appendChild(td); }
@@ -2704,6 +2691,10 @@
       else { [...table.rows].forEach((row) => row.cells[idx] && row.cells[idx].remove()); colgroupRemove(table, idx); }
     } else if (op === 'colEven') { const cg = table.querySelector(':scope > colgroup'); if (cg) cg.remove(); }
     else if (op === 'tableDel') table.remove();
+    if (table.isConnected && (hs.hr || hs.hc)) { // 행 · 열을 넣고 지워도 머리글 행 · 열은 그대로
+      applyHeaders(table, hs.hr, hs.hc);
+      if (!/^(rowDel|colDel)$/.test(op)) restoreCaret(op === 'colLeft' ? idx + 1 : idx);
+    }
     afterEdit();
   }
 
@@ -2781,6 +2772,8 @@
     $('#pop').hidden = true;
     switch (cmd) {
       case 'color': case 'highlight': openPop(cmd, btn); break;
+      case 'undo': histGo(-1); break;
+      case 'redo': histGo(1); break;
       case 'sizeUp': sizeStep(1); break;
       case 'sizeDown': sizeStep(-1); break;
       case 'link': insertLink(); break;
@@ -2792,7 +2785,8 @@
       }
       case 'hr': exec('insertHorizontalRule'); break;
       case 'pagebreak': exec('insertHTML', '<div class="pb"></div><p><br></p>'); break;
-      case 'rowAdd': case 'rowAbove': case 'colAdd': case 'colLeft': case 'rowDel': case 'colDel': case 'colEven': case 'tableDel': tableOp(cmd); break;
+      case 'rowAdd': case 'rowAbove': case 'colAdd': case 'colLeft': case 'rowDel': case 'colDel': case 'colEven': case 'tableDel':
+      case 'hdrRow': case 'hdrCol': tableOp(cmd); break;
       default: exec(cmd);
     }
   }
@@ -2814,12 +2808,12 @@
     return true;
   }
   function endEdit() {
-    Object.assign(state, { editing: false, isNew: false, edit: null, md: null, tab: 'write' });
+    Object.assign(state, { editing: false, isNew: false, edit: null });
+    clearTimeout(hist.timer); hist.timer = 0; hist.stack = []; hist.i = -1;
     $('#pop').hidden = true;
   }
   function beginEdit(n) {
-    Object.assign(state, { editing: true, edit: { title: n.title, html: n.html, margin: n.margin, lineHeight: n.lineHeight, ...pageMeta(n) }, tab: 'write' });
-    if (state.mode === 'md') enterMd(n.html); else state.md = null;
+    Object.assign(state, { editing: true, edit: { title: n.title, html: n.html, margin: n.margin, lineHeight: n.lineHeight, ...pageMeta(n) } });
   }
 
   async function select(id) {
@@ -2879,7 +2873,6 @@
     if (stay) {
       state.isNew = false; // 한 번 저장했으니 취소해도 문서는 남는다
       state.edit = { ...state.edit, title: d.title, html: d.html };
-      if (state.mode === 'md') state.md = { text: $('#mdText').value, html: d.html }; // 지금 내용이 새 기준
       persist();
       renderSidebar();
       updateStatus();
@@ -3397,14 +3390,11 @@
   main.addEventListener('click', (e) => {
     const li = e.target.closest('#edBody ul.checklist > li');
     if (li && e.target === li && e.clientX < li.getBoundingClientRect().left) {
+      histFlush();
       if (li.getAttribute('data-checked') === 'true') li.removeAttribute('data-checked'); else li.setAttribute('data-checked', 'true');
-      schedulePreview();
+      schedulePreview(); histPush();
       return;
     }
-    const mode = e.target.closest('[data-mode]');
-    if (mode) return switchMode(mode.dataset.mode);
-    const tab = e.target.closest('[data-tab]');
-    if (tab) return showTab(tab.dataset.tab);
     const f = e.target.closest('[data-fmt]');
     if (f) return onFmt(f.dataset.fmt, f);
     const go = e.target.closest('[data-goto]');
@@ -3430,18 +3420,22 @@
       share: openShare,
       page: openPageSetup,
       emptyTrash,
-      mdpb: insertMdPageBreak,
       back: async () => { if (await leaveEdit()) { document.body.classList.remove('show-detail'); render(); } },
     })[a.dataset.act]?.();
   });
   main.addEventListener('change', (e) => {
-    if (e.target.id === 'blockSel') exec('formatBlock', `<${e.target.value}>`);
     if (e.target.id === 'sizeSel') applyFontSize(parseFloat(e.target.value));
     if (e.target.id === 'marginSel' || e.target.id === 'lhSel') changePageSetting(e.target.id === 'marginSel' ? { margin: e.target.value } : { lineHeight: parseFloat(e.target.value) });
   });
   main.addEventListener('input', (e) => {
-    if (e.target.id === 'mdText' || (e.target.id === 'edTitle' && state.mode === 'md')) { schedulePreview(); return; }
-    if (e.target.closest && e.target.closest('#edBody, #edTitle')) { setupEditorDom(); schedulePreview(); }
+    if (e.target.closest && e.target.closest('#edBody, #edTitle')) {
+      if (e.target.id === 'edBody') autoHeading(e);
+      setupEditorDom(); schedulePreview();
+      if (e.target.id === 'edBody') { if (e.inputType === 'insertParagraph') histPush(); else histLater(); }
+    }
+  });
+  main.addEventListener('beforeinput', (e) => {
+    if (e.target.id === 'edBody' && /^history(Undo|Redo)$/.test(e.inputType)) { e.preventDefault(); histGo(e.inputType === 'historyUndo' ? -1 : 1); }
   });
   main.addEventListener('paste', (e) => {
     const body = $('#edBody'), title = $('#edTitle');
@@ -3455,6 +3449,7 @@
     const files = [...cd.files].filter((f) => f.type.startsWith('image/'));
     if (files.length) { files.forEach(insertImageFile); return; }
     const html = cd.getData('text/html'), text = cd.getData('text/plain');
+    histFlush();
     if (html) document.execCommand('insertHTML', false, sanitizeHtml(html, false));
     else if (/\n/.test(text)) document.execCommand('insertHTML', false, text.replace(/\r/g, '').split('\n').map((l) => `<p>${esc(l) || '<br>'}</p>`).join(''));
     else document.execCommand('insertText', false, text);
@@ -3514,7 +3509,7 @@
     if (pct) img.style.width = pct + '%'; else img.style.removeProperty('width');
     if (!img.getAttribute('style')) img.removeAttribute('style');
   }
-  function imgChanged() { schedulePreview(); placeImgSel(); }
+  function imgChanged() { schedulePreview(); placeImgSel(); histLater(); }
 
   // 편집 중인 이미지를 누르면 선택, 그 밖(사이드바 포함)을 누르면 해제. 크기 상자 안은 그대로 둔다
   document.addEventListener('pointerdown', (e) => {
@@ -3645,7 +3640,10 @@
   document.addEventListener('selectionchange', () => {
     const b = $('#edBody');
     const s = getSelection();
-    if (b && s.rangeCount && b.contains(s.anchorNode)) { savedRange = s.getRangeAt(0).cloneRange(); updateToolbarState(); }
+    if (b && s.rangeCount && b.contains(s.anchorNode)) {
+      savedRange = s.getRangeAt(0).cloneRange(); updateToolbarState();
+      if (!hist.timer && !hist.restoring && hist.stack[hist.i]) hist.stack[hist.i].sel = selSnap();
+    }
   });
 
   $('#importFile').addEventListener('change', (e) => {
@@ -4050,21 +4048,21 @@
         focusEditor();
         return;
       }
-      if (ae.id === 'mdText' && e.key === 'Tab') { // 마크다운에서 Tab은 들여쓰기(하위 목록)용 공백 2칸
-        e.preventDefault();
-        const ta = ae, s = ta.selectionStart;
-        ta.setRangeText('  ', s, ta.selectionEnd, 'end');
-        schedulePreview();
-        return;
-      }
       if (ae.id === 'edBody' && (e.ctrlKey || e.metaKey) && e.shiftKey && /^[<>,.]$/.test(e.key)) {
         e.preventDefault();
         sizeStep(e.key === '>' || e.key === '.' ? 1 : -1);
         return;
       }
+      if (ae.id === 'edBody' && (e.ctrlKey || e.metaKey) && !e.altKey && (e.code === 'KeyZ' || e.code === 'KeyY')) {
+        e.preventDefault(); // 브라우저 기본 실행 취소 대신 편집 기록으로 (한글 입력 상태에서도 되게 e.code로 본다)
+        histGo(e.code === 'KeyY' || e.shiftKey ? 1 : -1);
+        return;
+      }
       if (ae.id === 'edBody') {
         if (e.key === 'Tab' && selClosest('li')) { e.preventDefault(); exec(e.shiftKey ? 'outdent' : 'indent'); return; }
         if (e.key === 'Tab' && selClosest('pre')) { e.preventDefault(); document.execCommand('insertText', false, '  '); return; }
+        if (e.key === 'Tab' && e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); hangIndent(); return; } // 한글의 내어쓰기
+        if (e.key === 'Backspace' && !e.ctrlKey && !e.altKey && undoAutoHeading()) { e.preventDefault(); return; }
         if (e.key === 'Enter' && selClosest('ul.checklist > li')) {
           setTimeout(() => { const li = selClosest('li'); if (li) li.removeAttribute('data-checked'); }, 0);
         }
