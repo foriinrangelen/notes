@@ -3,7 +3,7 @@
 이 파일은 이전 Claude Code 세션이 끝나도 다음 세션이 같은 맥락으로 이어서 일할 수 있도록 정리한 인수인계 문서다.
 Claude Code는 이 폴더에서 세션을 열면 이 파일을 자동으로 읽는다. 내용이 실제 코드와 다르면 **코드가 맞다** — 확인 후 이 파일도 고친다.
 
-마지막 갱신: 2026-12-03 (PR #9 배포: 로그인 화면 먼저 · 쪽 보기 캐러셀 · 한 장으로 편집 버그 수정)
+마지막 갱신: 2026-12-03 (PR #10 배포: 편집 방식이 보기 방식을 따름)
 
 ---
 
@@ -178,7 +178,7 @@ CSS(1~770) → HTML sanitizer(~780) → 마크다운→HTML(~910, 예전 백업�
 - **빠른 제목** (`autoHeading()`): 일반 문단 맨 앞에서 `# `/`## `/`### ` → 제목 1·2·3(h2·h3·h4). 바로 다음 Backspace면 `undoAutoHeading()`이 글자로 되돌린다. 다른 마크다운 규칙(굵게 등)은 사용자가 "우선 제목만"이라고 해서 아직 없음.
 - **내어쓰기 = Shift+Tab** (`hangIndent()`, 한글과 같은 키): 커서의 가로 위치에 문단의 둘째 줄부터 맞춘다. `padding-left: Xmm; text-indent: -Xmm` 짝으로 저장(`setHang()`/`hangOf()`, sanitizer가 이 짝만 남김). 문단 맨 앞에서 누르면 해제. 문단 · 제목만 (목록은 기존 outdent, 표 · 코드 · 인용 제외). Enter로 다음 문단에 이어지고(한글과 같음), `# ` 빠른 제목으로 바꿔도 유지.
 - **편집 기록** (`hist`, `histPush()`/`histLater()`/`histGo()`): 브라우저 기본 실행 취소 대신 본문 HTML + 커서 경로를 직접 쌓는다 (최대 200단계 · 3천만 자). Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z(`e.code`로 봐서 한글 입력 중에도), 막대 버튼, 오른쪽 클릭 메뉴(beforeinput history*)를 모두 가로챈다. 글자는 0.6초 쉼 · 2초 · Enter마다 한 단계, `afterEdit()`를 부르는 모든 동작은 바로 한 단계. **코드로 DOM을 바꾸는 새 기능은 `histFlush()` 후 바꾸고 `afterEdit()`를 부를 것.** 제목 칸(#edTitle)은 브라우저 기본 실행 취소.
-- **쪽 보기** — 보기 화면 `pageView`(localStorage `knotes.pageView`)와 편집 화면 `editView`(`knotes.editView`)를 **따로** 고른다. 둘 다 `side`(캐러셀, 기본) | `down`. 막대의 두 칸 버튼 `viewBtn(kind)` → `.view-seg[data-kind]` `data-act="pageView" data-v` → `setPageView(kind, v)`. 보기: [캐러셀 | 아래로], 편집: [캐러셀 | 한 장으로](예전 방식). 사용자가 "캐러셀 같은 느낌", "보기 캐러셀은 지금 장에 테두리", "예전 한 장 편집도 고를 수 있게, 기본은 캐러셀"을 원함:
+- **쪽 보기** — 보기 화면 `pageView`와 편집 화면 `editView`는 **같은 값**(localStorage `knotes.pageView`, `side`(캐러셀, 기본) | `down`). 예전에는 따로 골랐는데 "아래로 보기에서 Enter → 캐러셀 편집"을 사용자가 버그로 봐서 2026-12-03에 묶었다(보기 아래로 = 편집 한 장으로, 어느 화면에서 바꿔도 둘 다 바뀜, 예전 키 `knotes.editView`는 지움). 막대의 두 칸 버튼 `viewBtn(kind)` → `.view-seg[data-kind]` `data-act="pageView" data-v` → `setPageView(kind, v)`. 보기: [캐러셀 | 아래로], 편집: [캐러셀 | 한 장으로](예전 방식). 사용자가 "캐러셀 같은 느낌", "보기 캐러셀은 지금 장에 테두리", "예전 한 장 편집도 고를 수 있게, 기본은 캐러셀"을 원함:
   - **캐러셀**: `carIdx` = 가운데 장. `carGo(i, smooth, top)`가 desk를 가로로 스크롤(desk는 `overflow-x: hidden`, 스크롤바 없음)해서 그 장을 가운데로, `carMark()`가 `.cur`(보기 화면은 주황 테두리, 옆 장은 흐리게 · 94%) · 점 · 화살표 · "A4 · 2 / 4쪽"을 맞춘다. `fit()`이 양옆에 옆 장이 56px(휴대폰 18px) 보이게 확대를 정하고 `--side-pad` · `--side-gap`을 둔다.
   - 넘기기: 양옆 화살표 · 아래쪽 점(`carNav()`, `data-car`), 흐린 옆 장 클릭, 트랙패드 가로 밀기(wheel deltaX, 한 번에 한 장), 터치 밀기(pointer, desk `touch-action: pan-y`), 보기 화면 ← →(`carStep()`). 같은 note를 다시 그리면 보던 장 유지(`carNote`). 캐러셀로 보던 장에서 편집을 시작하면 그 장 맨 앞에 커서(`startEdit()` → `focusEditorAt()`, 한 장으로 편집은 그 장의 점선 아래), 편집을 끝내면 마지막으로 보던 장으로 돌아온다. 아래로 보기도 같다: 화면 위쪽 1/3에 걸친 장(`downPageNow()`)에서 편집을 시작하고(캐러셀 편집이면 `carIdx`를 그 장으로 먼저 맞춰야 커서 자리를 찾는다 — 화면 밖 장은 caretRangeFromPoint가 안 됨), 끝내면 `endEdit()`이 `editPageNow()`로 기억한 장(`downReturn`)으로 스크롤한다. 같은 note를 다시 그리면 스크롤 위치 유지.
   - 편집 화면 `side`(휴대폰은 항상 down, `sideEdit()`): `#editWrap.side`에서 `.paper-flow`를 CSS 다단(한 단 = A4 본문 한 장, 높이 고정)으로 흘리고, 뒤의 `#edSheets`에 단 수만큼 빈 A4 용지(머리글 · 바닥글 · 쪽 번호 포함)를 `renderSheets()`로 그린다(`layoutSide()`). 커서가 있는 장을 가운데로(`followCaret()`, selectionchange). 글자가 한 덩어리라 옆 장 흐리게는 글자 위 덮개 `#edMasks`(pointer-events none)로 한다.
@@ -207,8 +207,9 @@ CSS(1~770) → HTML sanitizer(~780) → 마크다운→HTML(~910, 예전 백업�
 | PR #7 (e3eff41) | F5 = 지금 시각 넣기 |
 | PR #8 (bd12e1d) | 마크다운 편집 제거 · 빠른 제목 · 내어쓰기 · 표 머리글 열 · 편집 기록(Ctrl+Z) · 문단 스타일 고르기 제거 · 여백/줄 간격 위치 이동 · 머리글/바닥글 창 정리 |
 | PR #9 | 첫 화면 = 로그인, 쪽 보기(보기 [캐러셀 / 아래로] · 편집 [캐러셀 / 한 장으로], 기본 캐러셀), 보던 장에서 편집 시작 · 돌아오기, 좁은 화면 한 장으로 편집 점선 |
+| PR #10 | 편집 방식이 보기 방식을 따름 (아래로 보기 → 한 장으로 편집, 하나의 설정 `knotes.pageView`) |
 
-PR #9까지 운영에 배포됨.
+PR #10까지 운영에 배포됨.
 원격에 머지된 브랜치(`feature/page-settings-avatar`, `chore/claude-config`, `feature/cloud-files`)가 남아 있다 — 지워도 됨(사용자에게 물어볼 것).
 
 ## 11. 남은 일 · 아이디어 (사용자가 시키면)
