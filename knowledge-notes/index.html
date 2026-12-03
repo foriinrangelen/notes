@@ -1991,13 +1991,13 @@
       <button class="tb text danger" data-fmt="tableDel" title="표 전체 지우기">표 삭제</button>
     </div>`;
 
-  /* ---------- 쪽 보기 방식 (보기 화면 · 편집 화면 따로 고른다, 이 기기에 기억) ----------
-     보기 화면 pageView: side = 캐러셀(기본, ← →로 넘김) / down = 장을 아래로 이어서
-     편집 화면 editView: side = 캐러셀(기본) / down = 한 장으로 (긴 용지 한 장에 이어 쓰고 다음 장 시작 위치에 점선, 예전 방식)
+  /* ---------- 쪽 보기 방식 (보기 · 편집이 같은 방식을 따른다, 이 기기에 기억) ----------
+     side = 보기 캐러셀(기본, ← →로 넘김) · 편집 캐러셀 / down = 보기 아래로(장을 아래로 이어서) · 편집 한 장으로
+     (긴 용지 한 장에 이어 쓰고 다음 장 시작 위치에 점선, 예전 방식). 보기 화면에서 고르든 편집 화면에서 고르든 둘 다 바뀐다.
      휴대폰 편집 화면은 A4 폭이 안 나와서 항상 한 장으로 */
-  const VIEW_KEY = 'knotes.pageView', EDIT_VIEW_KEY = 'knotes.editView';
+  const VIEW_KEY = 'knotes.pageView', EDIT_VIEW_KEY = 'knotes.editView'; // EDIT_VIEW_KEY: 예전에 따로 고르던 값, 이제 지운다
   let pageView = 'side', editView = 'side';
-  try { if (localStorage.getItem(VIEW_KEY) === 'down') pageView = 'down'; if (localStorage.getItem(EDIT_VIEW_KEY) === 'down') editView = 'down'; } catch (e) {}
+  try { if (localStorage.getItem(VIEW_KEY) === 'down') pageView = editView = 'down'; localStorage.removeItem(EDIT_VIEW_KEY); } catch (e) {}
   const sideEdit = () => editView === 'side' && !mobile();
   // 위쪽 막대의 두 칸 버튼, 지금 방식이 칠해져 있다. 보기 화면: [캐러셀 | 아래로], 편집 화면: [캐러셀 | 한 장으로]
   const viewBtn = (kind) => {
@@ -2012,15 +2012,9 @@
   };
   function setPageView(kind, v) {
     if (v !== 'side' && v !== 'down') return;
-    if (kind === 'edit') {
-      if (v === editView) return;
-      editView = v;
-      try { localStorage.setItem(EDIT_VIEW_KEY, v); } catch (e) {}
-    } else {
-      if (v === pageView) return;
-      pageView = v;
-      try { localStorage.setItem(VIEW_KEY, v); } catch (e) {}
-    }
+    if (v === (kind === 'edit' ? editView : pageView)) return;
+    pageView = editView = v; // 보기 · 편집 함께 (아래로 보기에서 편집하면 한 장으로, 캐러셀 보기에서 편집하면 캐러셀)
+    try { localStorage.setItem(VIEW_KEY, v); } catch (e) {}
     document.querySelectorAll('.view-seg').forEach((x) => { x.outerHTML = viewBtn(x.dataset.kind); });
     if (kind === 'edit' && state.editing && editorOpen()) { // 편집 중: 본문은 그대로 두고 모양만 바꾼다 (편집 기록 · 커서 유지)
       hideImgSel();
@@ -2036,7 +2030,7 @@
       toast(sideEdit() ? '캐러셀로 편집: 글이 한 장을 넘으면 오른쪽 장으로 이어집니다' : mobile() && v === 'side' ? '휴대폰 화면에서는 한 장으로 편집합니다' : '한 장으로 편집: 다음 장이 시작되는 곳을 점선으로 보여 줍니다');
     } else if (kind !== 'edit' && !state.editing && state.view === 'note') {
       renderMain();
-      toast(pageView === 'side' ? '캐러셀로 보기: ← → 로 장을 넘깁니다' : '아래로 보기: 장을 아래로 이어서 봅니다');
+      toast(pageView === 'side' ? '캐러셀로 보기: ← → 로 장을 넘깁니다' : '아래로 보기: 장을 아래로 이어서 보고, 편집은 한 장으로 합니다');
     }
   }
   /* ---------- 캐러셀 (좌우 보기) ----------
@@ -2167,7 +2161,7 @@
           <tr><th>삽입</th><td>링크, 이미지(붙여넣기 · 끌어놓기도 가능), 표, 구분선, 쪽 나눔</td></tr>
           <tr><th>이미지</th><td>이미지를 누르면 모서리 손잡이가 나옵니다. 끌어서 크기를 바꾸고, 막대에서 25% · 50% · 75% · 100%를 고르거나 지웁니다.</td></tr>
           <tr><th>표 편집</th><td>커서를 표 안에 두면 표 바로 위에 <strong>표 막대</strong>가 뜹니다. <strong>머리글 행 · 머리글 열</strong>(첫 행 · 첫 열을 굵게 · 회색 바탕으로, 둘 다 켤 수 있음), 위/아래에 행, 왼쪽/오른쪽에 열 넣기, 행 · 열 삭제, 열 너비 같게, 표 삭제를 합니다. 열 경계를 끌면 <strong>열 너비</strong>를 바꿀 수 있습니다.</td></tr>
-          <tr><th>쪽 보기</th><td>위쪽 막대의 두 칸 버튼으로 고르고, 보기 화면과 편집 화면을 따로 정합니다(이 기기에 기억). <strong>보기 화면 [캐러셀 | 아래로]</strong>: 캐러셀(기본)은 지금 장을 주황 테두리로 가운데에 두고 앞 · 뒤 장을 양옆에 흐리게 보여 줍니다. 양옆 화살표, 아래쪽 점, 흐린 옆 장 누르기, 트랙패드 · 터치로 옆으로 밀기, <kbd>←</kbd> <kbd>→</kbd>로 넘기고, 위쪽에 "2 / 4쪽"처럼 지금 장이 나옵니다. 아래로는 장을 아래로 이어 놓습니다. <strong>편집 화면 [캐러셀 | 한 장으로]</strong>: 캐러셀(기본)은 글이 한 장을 넘으면 오른쪽 장으로 이어지고 커서가 있는 장이 가운데로 옵니다. 한 장으로는 예전처럼 긴 용지 한 장에 이어 쓰고, 다음 장이 시작되는 곳을 주황색 점선으로 보여 줍니다(휴대폰은 항상 한 장으로).</td></tr>
+          <tr><th>쪽 보기</th><td>위쪽 막대의 두 칸 버튼으로 고릅니다(이 기기에 기억). 보기와 편집은 같은 방식을 따릅니다: 캐러셀로 보면 캐러셀로 편집하고, 아래로 보면 한 장으로 편집합니다. 어느 화면에서 바꿔도 둘 다 바뀝니다. <strong>보기 화면 [캐러셀 | 아래로]</strong>: 캐러셀(기본)은 지금 장을 주황 테두리로 가운데에 두고 앞 · 뒤 장을 양옆에 흐리게 보여 줍니다. 양옆 화살표, 아래쪽 점, 흐린 옆 장 누르기, 트랙패드 · 터치로 옆으로 밀기, <kbd>←</kbd> <kbd>→</kbd>로 넘기고, 위쪽에 "2 / 4쪽"처럼 지금 장이 나옵니다. 아래로는 장을 아래로 이어 놓습니다. <strong>편집 화면 [캐러셀 | 한 장으로]</strong>: 캐러셀(기본)은 글이 한 장을 넘으면 오른쪽 장으로 이어지고 커서가 있는 장이 가운데로 옵니다. 한 장으로는 예전처럼 긴 용지 한 장에 이어 쓰고, 다음 장이 시작되는 곳을 주황색 점선으로 보여 줍니다(휴대폰은 항상 한 장으로).</td></tr>
           <tr><th>쪽 설정</th><td><strong>여백</strong>(보통 20mm · 좁게 12.7mm · 아주 좁게 8mm)과 <strong>줄 간격</strong>(1.0 ~ 2.0, 기본 1.7)은 도구 막대 왼쪽에서 바로 고릅니다. 오른쪽 끝 <strong>머리글·바닥글</strong> 버튼은 창을 열어 <strong>머리글</strong>(각 장 위쪽 가운데), <strong>바닥글</strong>(아래쪽 왼쪽: 자동=제목, 빈 문서는 첫 줄 · 직접 입력 · 없음), <strong>쪽 번호</strong>(1 / 3 · 1 · - 1 - · 없음)를 정합니다. 창에서는 고르는 대로 작은 A4 그림이 바뀌어 미리 볼 수 있고, 모두 출력에도 그대로 반영됩니다.</td></tr>
         </tbody></table>
         <p>다른 웹페이지나 문서에서 복사한 내용은 굵게 · 색 · 표 · 목록만 남기고 정리해서 붙여넣습니다.</p>
