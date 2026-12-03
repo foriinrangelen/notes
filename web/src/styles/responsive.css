@@ -1,0 +1,28 @@
+/* ---------- Responsive ---------- */
+@media (max-width: 560px) {
+  .btn-label, .status .st-txt { display: none; }
+  .toolbar.editing [data-act="print"] { display: none; } /* 휴대폰 편집 화면은 자리가 좁아서 출력은 보기 화면에서 */
+  .help-inner { padding: 20px 16px 56px; }
+}
+@media (max-width: 760px) {
+  .side-resizer { display: none; }
+  .app { grid-template-columns: 1fr; }
+  .main { display: none; }
+  body.show-detail .sidebar { display: none; }
+  body.show-detail .main { display: flex; }
+  .back-btn { display: inline-grid; }
+  .toolbar { padding: 0 10px; gap: 6px; }
+  .toolbar.editing .info { display: none; }
+  .desk { padding: 16px 12px; }
+  .sheet { margin-bottom: 16px; }
+  .sheets.edit-wrap { width: auto; }
+  .edit-paper { width: auto; min-height: 60vh; padding: 20px 16px; }
+  .edit-paper .sheet-head { left: 16px; right: 16px; top: 8px; } /* 좁은 화면의 편집 용지는 여백이 작아서 머리글을 맨 위 한 줄로 */
+  .edit-paper:has(> .sheet-head:not([hidden])) { padding-top: 30px; }
+  .fmtbar { flex-wrap: nowrap; scrollbar-width: thin; }
+  .fmtbar::-webkit-scrollbar { display: block; height: 4px; }
+  .pmark { left: 4px; right: 4px; }
+  .car-arrow { width: 32px; height: 32px; }
+  .car-arrow.prev { left: 6px; }
+  .car-arrow.next { right: 6px; }
+}

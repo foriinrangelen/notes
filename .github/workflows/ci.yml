@@ -27,6 +27,9 @@ jobs:
       - name: Type check
         run: npm run typecheck
 
+      - name: Build (화면 web/ → dist/)
+        run: npm run build
+
       - name: Bundle check (업로드 없이 배포 점검)
         run: npx wrangler deploy --dry-run --outdir .wrangler/dry-run
 

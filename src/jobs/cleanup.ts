@@ -11,7 +11,7 @@
  *  한 번에 너무 많이 하면 Workers 실행 한도를 넘을 수 있어서 회차마다 개수를 제한한다.
  *  남은 것은 다음 날 이어서 지운다.
  *
- *  로컬에서 시험하기:  npx wrangler dev --test-scheduled  → http://localhost:8787/__scheduled 열기
+ *  로컬에서 시험하기:  npm run dev  → http://localhost:8787/cdn-cgi/handler/scheduled 열기
  * ============================================================================
  */
 import { and, eq, inArray, isNotNull, like, lt } from 'drizzle-orm';

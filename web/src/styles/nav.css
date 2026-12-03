@@ -1,0 +1,27 @@
+/* ---------- 위쪽 navbar · 페이지 ---------- */
+:root { --nav-h: 44px; }
+.topnav {
+  height: var(--nav-h); display: flex; align-items: center; gap: 20px; padding: 0 16px;
+  background: var(--surface); border-bottom: 1px solid var(--border);
+}
+body.locked .topnav { visibility: hidden; }
+body.share-mode .topnav { display: none; }
+.topnav-brand { display: grid; place-items: center; color: var(--accent); }
+.topnav-links { display: flex; align-items: stretch; gap: 4px; height: 100%; }
+.topnav-links a {
+  display: flex; align-items: center; padding: 0 10px; color: var(--muted); text-decoration: none; font-weight: 500;
+  border-bottom: 2px solid transparent; margin-bottom: -1px;
+}
+.topnav-links a:hover { color: var(--text); }
+.topnav-links a[aria-current="page"] { color: var(--text); border-bottom-color: var(--accent); font-weight: 650; }
+
+/* navbar 아래를 채운다 (예전에는 화면 전체 높이) */
+.app, .route-page { height: calc(100vh - var(--nav-h)); height: calc(100dvh - var(--nav-h)); }
+.route-page { overflow-y: auto; }
+.route-inner { max-width: 880px; margin: 0 auto; padding: 32px 24px 56px; }
+.route-inner h1 { margin: 0 0 6px; font-size: 22px; }
+.route-sub { margin: 0; color: var(--muted); }
+@media (max-width: 760px) {
+  .topnav { gap: 12px; padding: 0 12px; }
+  .route-inner { padding: 20px 16px 40px; }
+}

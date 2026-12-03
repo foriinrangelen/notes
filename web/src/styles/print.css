@@ -1,0 +1,10 @@
+/* ---------- Print ---------- */
+@page { size: A4; margin: 0; }
+@media print {
+  html, body { height: auto; background: #fff; }
+  body > *:not(#printRoot) { display: none !important; }
+  #printRoot { display: block !important; }
+  .sheet { margin: 0; box-shadow: none; break-after: page; page-break-after: always; }
+  .sheet:last-child { break-after: auto; page-break-after: auto; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

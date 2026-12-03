@@ -7,7 +7,7 @@
  *
  *    요청 주소              누가 처리하나
  *    ─────────────────────  ────────────────────────────────────────────────
- *    /, /index.html 등      Cloudflare가 knowledge-notes/ 폴더의 파일을 바로 내보냄
+ *    /, /assets/* 등        Cloudflare가 빌드한 화면 파일(dist/client, 원본은 web/)을 바로 내보냄
  *                           (이 코드는 실행되지 않음 → 무료·빠름)
  *    /api/auth/*            Better Auth (가입·로그인·로그아웃·세션·비밀번호 변경·재설정)
  *    /api/config            화면이 켤 기능 (비밀번호 찾기, 이미지 저장소)       ┐ 로그인 없이
@@ -16,6 +16,7 @@
  *    /img/:id               KV에 올린 본문 이미지                              │
  *    /av/:id                KV에 올린 프로필 이미지                            │
  *    /s/:token              공유 링크 화면 (index.html을 그대로 내보냄)         ┘
+ *    /market                화면 안의 다른 페이지 (index.html을 그대로 내보냄)
  *    /api/data              내 notes·그룹 불러오기                             ┐ 로그인해야 쓸 수 있음
  *    /api/sync              바뀐 notes 저장                                   │
  *    /api/notes/:id/...     버전 기록, 공유 링크 관리                          │
@@ -214,6 +215,13 @@ app.get('/s/:token', async (c) => {
   res.headers.set('Cache-Control', 'no-store');
   return res;
 });
+
+/* ---------------------------------------------------------------------------
+ * 화면 안의 다른 페이지 (위쪽 navbar): 주소만 다르고 같은 index.html을 내보낸다.
+ *  화면 코드(web/src/router.js)가 주소를 보고 그 페이지를 보여 준다. 새 페이지는 양쪽에 함께 추가한다
+ * ------------------------------------------------------------------------- */
+const PAGES = ['/market'];
+for (const p of PAGES) app.get(p, (c) => c.env.ASSETS.fetch(new Request(new URL('/', c.req.url), c.req.raw)));
 
 /* ---------------------------------------------------------------------------
  * 그 밖의 주소

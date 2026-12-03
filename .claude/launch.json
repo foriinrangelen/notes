@@ -4,7 +4,13 @@
     {
       "name": "knowledge-notes",
       "runtimeExecutable": "node",
-      "runtimeArgs": ["node_modules/wrangler/bin/wrangler.js", "dev", "--port", "8787", "--test-scheduled"],
+      "runtimeArgs": ["node_modules/vite/bin/vite.js"],
+      "port": 8787
+    },
+    {
+      "name": "knowledge-notes (build)",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["node_modules/vite/bin/vite.js", "preview"],
       "port": 8787
     }
   ]

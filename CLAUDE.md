@@ -3,7 +3,7 @@
 이 파일은 이전 Claude Code 세션이 끝나도 다음 세션이 같은 맥락으로 이어서 일할 수 있도록 정리한 인수인계 문서다.
 Claude Code는 이 폴더에서 세션을 열면 이 파일을 자동으로 읽는다. 내용이 실제 코드와 다르면 **코드가 맞다** — 확인 후 이 파일도 고친다.
 
-마지막 갱신: 2026-12-03 (PR #10 배포: 편집 방식이 보기 방식을 따름)
+마지막 갱신: 2026-12-04 (브랜치 `feature/vite-split`: 화면을 Vite + 모듈로 나눔, 위쪽 navbar · /market 페이지 — 브랜치에 커밋, 아직 머지 · 배포 전)
 
 ---
 
@@ -42,7 +42,7 @@ Claude Code는 이 폴더에서 세션을 열면 이 파일을 자동으로 읽�
 | 파일 | **Cloudflare Workers KV** (`notes-blobs`, 바인딩 `BLOBS`): 본문 이미지 · 프로필 이미지 · 파일 보관함 |
 | 메일 | Resend API (비밀번호 재설정). 운영에는 키가 **아직 없음** |
 | 예약 작업 | Cron Trigger `17 18 * * *` (UTC = 한국 03:17) |
-| 화면 | `knowledge-notes/index.html` **단일 파일** (HTML·CSS·JS 약 4,300줄, 프레임워크 없음) + `sw.js` |
+| 화면 | **Vite 8** + 순수 JS 모듈 (`web/`, 프레임워크 없음). `@cloudflare/vite-plugin`이 개발 중 Worker도 같은 주소(8787)에 띄움. 다음 단계: React 19 + React Router + Zustand (편집기는 지금 코드를 감싸기만) |
 
 Node 22 이상. TypeScript 7.
 
@@ -61,10 +61,16 @@ notes/
 ├─ docs/usage-guide.json      "사용법" 예시 note (seed:local이 넣음)
 ├─ scripts/seed-local.mjs     로컬 테스트 계정 + 예시 notes 만들기 (.test-account에 저장)
 ├─ migrations/                0000_init, 0001_page_settings, 0002_trash_versions_share_images, 0003_cloud_files
-├─ knowledge-notes/           화면(정적 파일)
-│  ├─ index.html              앱 전체
-│  ├─ sw.js                   서비스 워커 (캐시 이름 knotes-shell-v3)
-│  └─ _headers                보안 헤더 + "/", "/index.html", "/sw.js" no-cache
+├─ vite.config.js            Vite 설정 (root = web/, 빌드 → dist/client, 로컬 D1·KV = .wrangler/state)
+├─ web/                       화면 원본 (빌드 결과 dist/는 Git 제외)
+│  ├─ index.html              HTML 뼈대 + 위쪽 navbar(.topnav) + 페이지 칸(#marketPage)
+│  ├─ public/sw.js            서비스 워커 (캐시 이름 knotes-shell-v4)
+│  ├─ public/_headers         보안 헤더 + "/", "/index.html", "/sw.js" no-cache, "/assets/*" 1년 캐시
+│  └─ src/
+│     ├─ main.js              시작점: app/ 모듈을 예전 순서대로 import → 마지막에 router.js
+│     ├─ router.js            페이지 이동 (PAGES: / = notes, /market = 중고거래)
+│     ├─ styles/              index.css가 base → layout → sheet → nav → responsive → print 순서로 @import
+│     └─ app/                 notes 앱 (예전 단일 파일의 스크립트를 섹션별로 나눈 것, 9장)
 └─ src/                       서버
    ├─ index.ts                진입점: 미들웨어(CSRF·로그인), 라우트 연결, 프로필 이미지 처리, /img /av /s 라우트, scheduled
    ├─ auth/index.ts           Better Auth 설정 (baseURL = BETTER_AUTH_URL || 접속 주소, 시도 제한, 재설정 메일)
@@ -104,9 +110,10 @@ Copy-Item .dev.vars.example .dev.vars   # 처음 한 번, BETTER_AUTH_SECRET을 
 npm run db:migrate:local
 npm run dev                             # http://localhost:8787
 ```
-- Claude 데스크톱 앱에서는 Bash로 서버를 띄우지 말고 **preview_start `{name: "knowledge-notes"}`** 를 쓴다 (`.claude/launch.json`: `node node_modules/wrangler/bin/wrangler.js dev --port 8787 --test-scheduled`).
+- Claude 데스크톱 앱에서는 Bash로 서버를 띄우지 말고 **preview_start `{name: "knowledge-notes"}`** 를 쓴다 (`.claude/launch.json`: `node node_modules/vite/bin/vite.js`, 화면을 고치면 바로 반영).
+  빌드 결과(배포될 파일 그대로)를 보려면 `npm run build` 후 **`{name: "knowledge-notes (build)"}`** (vite preview, 같은 8787 포트라 dev를 먼저 끈다). 서비스 워커 · 오프라인 시험은 이쪽에서.
 - `wrangler.jsonc`의 바인딩을 바꾸면 미리보기 서버를 **껐다 켜야** 한다 (preview_stop → preview_start).
-- 정리 작업 시험: `http://localhost:8787/__scheduled`.
+- 정리 작업 시험: `http://localhost:8787/cdn-cgi/handler/scheduled` (예전 `/__scheduled`는 vite에서 안 됨).
 
 ### 6-2. 로컬 계정
 - 사용자가 요청해서 만든 로컬 **admin** 계정으로 미리보기에 로그인돼 있다 (비밀번호는 사용자가 안다 — 채팅에 적지 말 것).
@@ -115,9 +122,9 @@ npm run dev                             # http://localhost:8787
 
 ### 6-3. 검사
 ```powershell
-npm run check        # 타입 검사 + 업로드 없는 배포 점검 (CI와 같음)
+npm run check        # 타입 검사 + 화면 빌드 + 업로드 없는 배포 점검 (CI와 같음)
 ```
-- 화면 JS 문법 검사: index.html의 가장 긴 `<script>` 내용을 파일로 빼서 `node --check`.
+- 화면 JS 문법 검사: `npm run build` (또는 파일마다 `node --check web/src/app/…js`).
 - 스키마를 바꾸면 `npm run db:generate -- --name 이름` → `migrations/`에 SQL 생성 → `npm run db:migrate:local`. CI가 마이그레이션 누락을 잡는다.
 
 ### 6-4. 미리보기 시험 요령 (겪은 함정)
@@ -125,7 +132,8 @@ npm run check        # 타입 검사 + 업로드 없는 배포 점검 (CI와 같
 - 자바스크립트로 커서를 옮긴 직후 버튼을 누르면 `selectionchange`가 아직 안 돌아서 예전 위치에 적용된다 → 150ms쯤 기다린 뒤 클릭.
 - 끝나면 `resize_window {preset: "desktop"}`으로 되돌린다. 편집 시험은 **취소 → 버리기**.
 - 서버 API 시험은 Python(urllib) 스크립트로 임시 계정을 만들어서 한다. Better Auth 쿠키 요청에는 **`Origin` 헤더가 필수**(없으면 403 MISSING_OR_NULL_ORIGIN). 쓰기 요청에는 `X-Requested-With: knotes`.
-- 큰 파일 수정은 scratchpad에 Python 스크립트를 써서 `python -I script.py`로 실행(문자열 정확히 1번 나오는지 assert). Git Bash heredoc 안의 한글·따옴표가 깨지는 경우가 있어 **Write 도구로 스크립트 파일을 만드는 편이 안전**하다.
+- 미리보기의 첫 로드가 서버보다 빨라 서비스 워커 캐시(예전 화면)가 뜰 때가 있다 → `[...document.scripts].map(s => s.src)`로 `/src/main.js`(dev)인지 확인하고 새로 고침.
+- 여러 줄 수정은 scratchpad에 Python 스크립트를 써서 `python -I script.py`로 실행(문자열 정확히 1번 나오는지 assert). Git Bash heredoc 안의 한글·따옴표가 깨지는 경우가 있어 **Write 도구로 스크립트 파일을 만드는 편이 안전**하다.
 - 커밋 시 CRLF→LF 경고는 무시해도 된다.
 
 ## 7. 배포 방법
@@ -133,7 +141,7 @@ npm run check        # 타입 검사 + 업로드 없는 배포 점검 (CI와 같
 - GitHub의 Deploy 워크플로는 `CLOUDFLARE_API_TOKEN` Secret이 **없어서 배포 단계를 건너뛴다.** 실제 배포는 이 PC에서:
 ```powershell
 git switch main; git pull
-$env:CI = "true"; npm run deploy   # 타입 검사 → 운영 D1 마이그레이션 → wrangler deploy
+$env:CI = "true"; npm run deploy   # 타입 검사 → vite build → 운영 D1 마이그레이션 → wrangler deploy
 ```
   (Git Bash에서는 `CI=true npm run deploy`. CI=true면 마이그레이션 확인 질문에 자동으로 yes)
 - 배포 후 확인: `curl https://notes.kyyyy8629.workers.dev/api/config` → `{"passwordReset":false,"images":true,"files":true}`, `/api/files`는 로그인 없이 401.
@@ -161,10 +169,20 @@ $env:CI = "true"; npm run deploy   # 타입 검사 → 운영 D1 마이그레이
 
 보안: 쓰기 요청은 같은 출처 + `X-Requested-With: knotes` 헤더 확인(CSRF), `/api/*` 응답은 `Cache-Control: no-store`, 이미지·파일 응답은 `nosniff` + `sandbox` CSP, 파일은 항상 attachment로 내려보냄.
 
-## 9. 화면(`knowledge-notes/index.html`) 구조
+## 9. 화면(`web/`) 구조
 
-섹션 주석 `/* ---------- 이름 ---------- */`으로 나뉜다 (줄 번호는 대략):
-CSS(1~770) → HTML sanitizer(~780) → 마크다운→HTML(~910, 예전 백업의 body 가져오기용) → Storage(~1117) → 서버 통신 `api()`(~1163) → 오프라인 저장 IndexedDB(~1266) → 계정(~1382) → Helpers(~1499) → A4 pagination · 쪽 설정(~1527) → Render(~1686) → 그룹 · 메뉴 → **Editor(~2272)** → 표 편집(~2635) → Actions → 휴지통 → 버전 기록 → 공유 링크 → Events(~3287) → 이미지 크기조절(~3450) → 공용 창 `openModal()`(~3635) → 프로필 이미지 창(~3666) → **파일 보관함(~3845)** → 로그인(~4077) → Init(~4300)
+예전 단일 파일(`knowledge-notes/index.html`, PR #10까지)의 스크립트를 2026-12-04에 Babel로 분석해 **동작 그대로** 섹션별 ES 모듈로 나눴다(쪽 나눔 결과를 예전 코드와 비교해 같음을 확인). `web/src/app/`:
+- `core/` base.js(상수 · `$` · `state` · `main` 등, import 없음), **store.js**(`S`), helpers.js, theme.js, events.js(목록 · 끌기 · 캐러셀 입력), global-events.js(대화 상자 · **단축키 keydown** · 출력 · beforeunload · resize)
+- `lib/` sanitize.js, markdown.js / `data/` storage.js, api.js(`api()`), sync.js(서버 동기화), offline.js(IndexedDB)
+- `account/` account.js, avatar.js(프로필 이미지 창), login.js / `cloud/cloud-files.js` / `ui/` icons.js(`ICON`, `svg()`, import 없음), modal.js
+- `page/` measure.js, page-settings.js(여백 · 줄 간격 상수, import 없음), paginate.js(`paginate()` · `renderSheets()` · `fit()`), page-setup-dialog.js(머리글 · 바닥글 창)
+- `view/` render.js(목록), page-view.js(쪽 보기 방식), carousel.js, screens.js(`editToolbar()` · 빈 화면 · `renderHelp()` 사용법)
+- `list/` groups.js, menus.js(오른쪽 클릭), drag-order.js / `notes/` actions.js(`startEdit`/`endEdit` 등), trash.js, versions.js, print.js / `share/` share-link.js, share-view.js
+- `editor/` editor.js, toolbar.js(`FMTBAR` · `MARGIN_CONTROL`), edit-layout.js(점선 · `layoutSide()` · `pageStartEl()`), insert-now.js(F5), **history.js**(편집 기록), quick-input.js(빠른 제목 · 내어쓰기), table-bar.js, font-size.js, insert-image.js, table.js, image-resize.js
+- 모듈 규칙: 여러 파일이 **값을 바꾸는** 변수는 `core/store.js`의 `S` 객체 속성이다(`S.notes`, `S.carIdx`, `S.currentUser`, `S.config` …). ES 모듈은 다른 파일의 `let`에 대입할 수 없어서. 읽기만 하는 값 · 함수는 그냥 export/import.
+- **불러오는 순간(최상위 코드에서) 다른 파일의 값을 쓰면** 그 값은 import가 없는 파일(base.js, icons.js, page-settings.js, store.js)에 둔다. 모듈끼리 서로 import하는 고리 때문에 아직 실행 안 된 파일의 `const`를 읽으면 "Cannot access 'X' before initialization"으로 화면 전체가 멈춘다(처음 나눌 때 `ICON`에서 겪음). 함수는 hoisting되어 괜찮다.
+- **위쪽 navbar** (`.topnav`, `styles/nav.css`, 높이 `--nav-h` 44px → `.app` 높이 = 화면 − 44px): 로고(/) · notes · 중고거래. `router.js`가 pushState로 페이지를 바꾸고 `.app` / `#marketPage`를 hidden으로 바꿔 끼운다(편집 중 내용 유지, 돌아오면 resize로 A4 크기 다시 맞춤). 떠날 때 이미지 선택 상자 · 색 고르기 · 메뉴를 닫는다. notes가 아닌 페이지에서는 notes 단축키(Enter, F5, ← → 등)를 쓰지 않는다(global-events.js의 `body.dataset.page` 확인). 로그인 화면에서는 숨기고 공유 화면에서는 없앤다. 출력에는 안 나온다.
+- **새 페이지 추가** = `router.js` PAGES + `index.html`(navbar 링크, 페이지 칸) + `src/index.ts` PAGES(같은 index.html을 내보내는 주소). `/market`은 아직 "준비 중" 안내만 있다.
 
 핵심 요소:
 - **위쪽 편집 막대** `editToolbar()`: 뒤로, 쪽수, 저장 상태, 편집 방식 두 칸 버튼 [캐러셀 | 한 장으로] (`viewBtn('edit')`), 취소, 저장, 출력. (서식/마크다운 전환은 없앰 → 편집은 서식 편집 하나)
@@ -189,7 +207,7 @@ CSS(1~770) → HTML sanitizer(~780) → 마크다운→HTML(~910, 예전 백업�
 - **왼쪽 아래**: `.side-row`에 휴지통 `#trashBtn` + 파일 보관함 `#cloudBtn`(config.files일 때만), 그 아래 계정 버튼 `#acctBtn`(메뉴: 프로필 이미지, 이름, 비밀번호, 가져오기/내보내기, 로그아웃 등).
 - **파일 보관함** `openCloud()`: 끌어다 놓기/고르기(여러 개, XHR로 진행률, 한 번에 하나씩), 내려받기 링크, 삭제는 두 번 누름(3초), 사용량 막대. 로그아웃 시 올리기 중단.
 - **프로필 이미지 창**: 끌어다 놓기·붙여넣기 → 자르기(이동·확대·회전, 미리보기) → 256px JPEG data URL을 update-user로 보냄 → 서버가 `/av/<id>`로 바꿔 돌려줌.
-- **오프라인**: notes는 IndexedDB(`knotes`/`kv`, 키 `u:<userId>`), 서비스 워커가 화면은 network-first(no-cache), `/img/`·`/av/`는 cache-first(`knotes-img`). `sw.js`를 바꾸면 `SHELL` 숫자를 올린다.
+- **오프라인**: notes는 IndexedDB(`knotes`/`kv`, 키 `u:<userId>`), 서비스 워커가 화면(`/`)은 network-first(no-cache)로 받으면서 그 HTML에 적힌 `/assets/*.js|css`도 캐시에 넣고 안 쓰는 예전 파일은 지운다(`cacheShell()`), `/assets/`는 cache-first, `/img/`·`/av/`는 cache-first(`knotes-img`). `sw.js`를 바꾸면 `SHELL` 숫자를 올린다(지금 v4).
 - UI 용어: 메모를 **"note / notes"**(영어 단어)로 표기한다 (예: "새 note", "notes 4개"). 바꾸지 말 것.
 - 사용법 도움말 표는 `renderHelp()` 안에 있다. 기능을 바꾸면 같이 고친다.
 
@@ -208,8 +226,10 @@ CSS(1~770) → HTML sanitizer(~780) → 마크다운→HTML(~910, 예전 백업�
 | PR #8 (bd12e1d) | 마크다운 편집 제거 · 빠른 제목 · 내어쓰기 · 표 머리글 열 · 편집 기록(Ctrl+Z) · 문단 스타일 고르기 제거 · 여백/줄 간격 위치 이동 · 머리글/바닥글 창 정리 |
 | PR #9 | 첫 화면 = 로그인, 쪽 보기(보기 [캐러셀 / 아래로] · 편집 [캐러셀 / 한 장으로], 기본 캐러셀), 보던 장에서 편집 시작 · 돌아오기, 좁은 화면 한 장으로 편집 점선 |
 | PR #10 | 편집 방식이 보기 방식을 따름 (아래로 보기 → 한 장으로 편집, 하나의 설정 `knotes.pageView`) |
+| `feature/vite-split` (머지 전) | 프론트 1단계: Vite로 빌드 · 화면 코드를 모듈 48개로 나눔(동작 그대로) · 위쪽 navbar + `/market` 자리 · 서비스 워커가 빌드 파일 캐시 |
 
 PR #10까지 운영에 배포됨.
+프론트 전환 계획(사용자와 합의, 2026-12-04): ① Vite로 파일 나누기(지금) → ② React 19 + React Router 도입, notes 화면은 감싸서 `/` → ③ `/market` 중고거래 검색 페이지(TanStack Query + 서버 `/api/market/*`, 사이트 약관 · robots.txt 먼저 확인) → ④ notes의 창 · 목록을 차례로 React로. 편집기는 직접 만든 지금 코드를 유지(Tiptap · Lexical 쓰지 않음), CSS도 지금 그대로(Tailwind는 쓴다면 초기화 끄고 새 화면에만).
 원격에 머지된 브랜치(`feature/page-settings-avatar`, `chore/claude-config`, `feature/cloud-files`)가 남아 있다 — 지워도 됨(사용자에게 물어볼 것).
 
 ## 11. 남은 일 · 아이디어 (사용자가 시키면)
@@ -219,6 +239,7 @@ PR #10까지 운영에 배포됨.
 - **Claude 세션 기록 옮기기**: 세션 기록은 `C:\Users\SAMSUNG\.claude\projects\C--Users-SAMSUNG-Desktop-notes\`(약 28MB)에 있고 저장소에 없음. 사용자가 "우선 놔두라"고 함. 기록에 이메일 · 로컬 테스트 계정 정보가 있으니 공개 장소에 올리지 말 것.
 - **RESEND_API_KEY**: 넣으면 비밀번호 찾기가 켜진다 (`npx wrangler secret put RESEND_API_KEY`, 사용자가 직접 값 입력). 다른 사람에게 보내려면 Resend 도메인 인증 + `MAIL_FROM` 변경.
 - Dependabot PR #1, #2 (actions/checkout, setup-node 4→7) 열려 있음.
+- 휴대폰 폭(375px)에서 보기 화면 위쪽 막대의 버튼이 화면 밖으로 넘친다(가로 스크롤). 예전 코드에서도 같음 — 고칠지 사용자에게 물을 것.
 
 이전 세션이 제안했지만 사용자가 아직 고르지 않은 것:
 - 나머지 마크다운식 빠른 입력(`**굵게**`, `> 인용`, `---`, 마크다운 붙여넣기) — 사용자가 "우선 제목만"이라고 함. 시키면 진행.
@@ -234,6 +255,9 @@ PR #10까지 운영에 배포됨.
 - 이미지 응답 ETag = id → `If-None-Match` 맞으면 KV를 읽지 않고 304 (하루 읽기 한도 절약). 이미지 · 프로필은 바뀌면 새 id.
 - admin 계정의 기존 프로필 이미지는 예전 방식(data URL을 user.image에 직접 저장) — 다음에 바꿀 때 KV로 옮겨진다. 화면은 두 방식 모두 표시.
 - `_headers`의 no-cache 설정과 서비스 워커의 `cache: 'no-cache'` 덕분에 배포 후 새 화면이 바로 나온다. 이미 열린 탭은 새로 고침 한 번 필요할 수 있다.
-- CSP: `connect-src 'self'`, `img-src 'self' data: https:`. 외부 스크립트 없음.
+- CSP: `connect-src 'self'`, `img-src 'self' data: https:`. 외부 스크립트 없음. (빌드 후 인라인 스크립트가 없어져서 `script-src`의 `'unsafe-inline'`은 뺄 수 있다 — 아직 그대로, `_headers`와 `src/index.ts`의 `PAGE_SECURITY_HEADERS` 두 곳)
+- Cloudflare 정적 파일 응답에 `Vary: Origin`이 붙는다. `<script type="module" crossorigin>`은 Origin을 보내므로 서비스 워커의 `cache.match`에 **`ignoreVary: true`** 가 없으면 캐시에 있어도 못 찾아 오프라인에서 화면이 안 뜬다(이번에 build 미리보기에서 발견해 고침).
+- 빌드하면 `web/.wrangler/deploy/config.json`이 생기지만 `wrangler deploy`는 프로젝트 루트에서 `wrangler.jsonc`를 읽는다(서버는 wrangler가 예전처럼 묶고, 화면은 `dist/client`). `.wrangler/`는 Git 제외.
+- `npm install` 때 npm 11이 esbuild · workerd의 설치 스크립트를 막았다는 경고를 낸다(`npm install-scripts ls`). 지금은 없어도 잘 돈다. 허용 여부는 사용자 결정.
 - Workers 무료 플랜: 요청 본문 100MB, 메모리 128MB → 파일 보관함 25MB는 메모리에 받아서 KV에 넣는다.
 - 바인딩을 바꾸면 `npm run cf-typegen`으로 `worker-configuration.d.ts`를 다시 만든다 (선택 비밀값 타입은 `src/env.d.ts`).

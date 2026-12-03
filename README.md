@@ -21,16 +21,20 @@ A4 용지 단위로 정리하고, 화면에 보이는 그대로 출력하는 메
 | 파일 | Cloudflare Workers KV (본문 이미지, 프로필 이미지, 파일 보관함 — 무료 플랜, 결제 수단 불필요) |
 | 메일 | [Resend](https://resend.com) (비밀번호 재설정) |
 | 예약 작업 | Cron Trigger (매일 정리) |
-| 화면 | `knowledge-notes/index.html` 단일 파일 (추후 React로 전환 예정) |
+| 화면 | Vite + 순수 JavaScript 모듈 (`web/`, 프레임워크 없음 — 다음 단계에서 React로 전환 예정) |
 
 ## 폴더 구조
 
 ```
 notes/
-├─ knowledge-notes/          화면 (정적 파일)
-│  ├─ index.html             앱 전체 (HTML·CSS·JS)
-│  ├─ sw.js                  서비스 워커 (오프라인에서 화면 열기, 이미지 캐시)
-│  └─ _headers               보안 헤더
+├─ web/                      화면 (Vite가 빌드해서 dist/client로)
+│  ├─ index.html             화면 뼈대 (HTML) + 위쪽 navbar
+│  ├─ src/main.js            시작점: app/ 의 모듈을 차례로 불러온다
+│  ├─ src/router.js          페이지 이동 (/ = notes, /market = 중고거래)
+│  ├─ src/app/               notes 앱 (편집기 · 쪽 나눔 · 목록 · 창 …, 기능별 파일)
+│  ├─ src/styles/            CSS (base · layout · sheet · nav · responsive · print)
+│  └─ public/                sw.js(서비스 워커), _headers(보안 헤더) — 이름 그대로 복사됨
+├─ vite.config.js            빌드 · 개발 서버 설정
 ├─ src/                      서버 (Cloudflare Worker)
 │  ├─ index.ts               진입점: 라우팅, CSRF 방지, 로그인 확인
 │  ├─ auth/index.ts          Better Auth 설정
@@ -67,11 +71,13 @@ npm run dev                      # http://localhost:8787
 
 | 명령 | 하는 일 |
 |---|---|
-| `npm run dev` | 로컬 서버 실행 (로컬 D1 사용) |
-| `npm run check` | 타입 검사 + 업로드 없는 배포 점검 |
+| `npm run dev` | 로컬 서버 실행 (화면 + API, 고치면 바로 반영, 로컬 D1 사용) |
+| `npm run build` | 화면을 `dist/`로 빌드 |
+| `npm run preview` | 빌드한 결과(배포될 것과 같은 파일)를 로컬에서 실행 |
+| `npm run check` | 타입 검사 + 빌드 + 업로드 없는 배포 점검 |
 | `npm run db:generate -- --name 이름` | `src/db/schema.ts` 변경을 마이그레이션 SQL로 생성 |
 | `npm run db:migrate:local` | 로컬 DB에 마이그레이션 적용 |
-| `npm run deploy` | 타입 검사 → 운영 DB 마이그레이션 → 배포 |
+| `npm run deploy` | 타입 검사 → 빌드 → 운영 DB 마이그레이션 → 배포 |
 | `npm run cf-typegen` | `wrangler.jsonc`를 바꾼 뒤 env 타입 다시 만들기 |
 
 ## API
