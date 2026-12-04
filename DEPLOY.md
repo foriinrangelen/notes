@@ -6,7 +6,7 @@
 
 ```
 브라우저 ──https──▶ Cloudflare Worker "notes"
-                     ├─ 화면: knowledge-notes/index.html (정적 파일, 무료·무제한)
+                     ├─ 화면: web/ 을 Vite로 빌드한 dist/client (정적 파일, 무료·무제한)
                      ├─ 서버: src/index.ts  (Hono, TypeScript)
                      │    ├─ /api/auth/*  Better Auth (가입·로그인·세션·비밀번호 변경·재설정)
                      │    ├─ /api/data, /api/sync, /api/notes/*  메모·버전 기록·공유 링크 (로그인 필요)
@@ -35,7 +35,8 @@
 | `migrations/` | `drizzle-kit generate`로 만든 SQL. wrangler가 D1에 순서대로 한 번씩 적용 |
 | `worker-configuration.d.ts` | `npm run cf-typegen`으로 만드는 env 타입 (wrangler.jsonc를 바꾸면 다시 생성) |
 | `.dev.vars` | 로컬 전용 비밀값 (Git에 올리지 않음) |
-| `knowledge-notes/` | 화면 파일. `_headers`는 보안 헤더, `sw.js`는 오프라인용 서비스 워커 |
+| `web/` | 화면 원본 (Vite + React). `index.html`, `src/`(React `main.tsx` · `App.tsx` · `pages/`, notes 코드 `app/`, CSS `styles/`), `public/`(`_headers` 보안 헤더, `sw.js` 오프라인용 서비스 워커), `tsconfig.json`(React 타입 검사) |
+| `vite.config.js` | 화면 빌드 · 개발 서버 설정 (`@cloudflare/vite-plugin`으로 Worker도 함께 띄움) |
 | `.dev.vars.example` | `.dev.vars` 예시 (저장소에 올라가는 건 이쪽) |
 | `.github/workflows/ci.yml` | PR·브랜치 push 때 검사 (타입·배포 점검·마이그레이션 누락) |
 | `.github/workflows/deploy.yml` | `main`에 병합되면 자동 배포 |
@@ -102,8 +103,9 @@ npm run deploy
 ```
 `npm run deploy`는 차례로
 1. `tsc --noEmit` — 타입 검사
-2. `wrangler d1 migrations apply notes-db --remote` — 아직 적용 안 된 DB 변경만 적용
-3. `wrangler deploy` — 화면과 서버 코드 업로드
+2. `vite build` — 화면(`web/`)을 `dist/client`로 빌드
+3. `wrangler d1 migrations apply notes-db --remote` — 아직 적용 안 된 DB 변경만 적용
+4. `wrangler deploy` — 화면과 서버 코드 업로드
 
 끝나면 `https://notes.<계정 하위 도메인>.workers.dev` 주소가 출력됩니다.
 
@@ -147,9 +149,9 @@ Better Auth 플러그인을 추가하면 필요한 칼럼·테이블을 `schema.
 
 ### 2-3a. 정리 작업(Cron) 시험하기
 ```powershell
-npx wrangler dev --test-scheduled
+npm run dev
 ```
-그다음 `http://localhost:8787/__scheduled` 를 열면 정리 작업이 한 번 돌고 터미널에 결과가 찍힙니다.
+그다음 `http://localhost:8787/cdn-cgi/handler/scheduled` 를 열면 정리 작업이 한 번 돌고 터미널에 결과가 찍힙니다.
 운영에서는 대시보드 → Workers & Pages → `notes` → Settings → Triggers에서 일정을 확인합니다.
 
 ### 2-4. wrangler.jsonc를 바꿨을 때
@@ -235,4 +237,4 @@ DB 전체(계정·메모 포함)를 SQL로 받습니다. 개인정보가 들어 
 - **이메일 인증**: 메일 발송은 연결되어 있으므로 Better Auth `emailVerification` 설정만 추가하면 됨
 - **회원 탈퇴**: Better Auth `user.deleteUser` 설정 + 화면 (KV의 이미지·파일도 함께 지우기)
 - **동시 편집 충돌 처리**: 두 기기에서 같은 메모를 동시에 고치면 나중에 저장한 쪽이 남음
-- **React 전환**: 화면만 바꾸고 `/api/*`는 그대로 사용. 로그인은 `better-auth/react`의 `createAuthClient`(+ `usernameClient` 플러그인)로 같은 주소를 부르면 됨. 빌드 결과 폴더를 `wrangler.jsonc`의 `assets.directory`로 지정
+- **React로 더 옮기기**: 바깥 틀(navbar · 페이지 이동)은 React로 바뀌었다. notes 안쪽(창 · 목록)을 옮길 때도 `/api/*`는 그대로 사용. 로그인을 React로 옮긴다면 `better-auth/react`의 `createAuthClient`(+ `usernameClient` 플러그인)로 같은 주소를 부르면 됨

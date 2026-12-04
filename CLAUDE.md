@@ -3,7 +3,7 @@
 이 파일은 이전 Claude Code 세션이 끝나도 다음 세션이 같은 맥락으로 이어서 일할 수 있도록 정리한 인수인계 문서다.
 Claude Code는 이 폴더에서 세션을 열면 이 파일을 자동으로 읽는다. 내용이 실제 코드와 다르면 **코드가 맞다** — 확인 후 이 파일도 고친다.
 
-마지막 갱신: 2026-12-03 (PR #10 배포: 편집 방식이 보기 방식을 따름)
+마지막 갱신: 2026-12-04 (브랜치 `feature/vite-split`: ① Vite + 모듈로 나눔 · navbar(커밋 624ed99) ② React 19 + React Router로 바깥 틀, notes는 감싸기 · 파일마다 설명 주석 ④ 진행: 창 5개 · 휴지통 화면 · 화면 크기 버튼 · ⋯ 메뉴 · 계정 메뉴 · 로그인 화면을 React로 — 아직 머지 · 배포 전)
 
 ---
 
@@ -30,6 +30,7 @@ Claude Code는 이 폴더에서 세션을 열면 이 파일을 자동으로 읽�
    생성한 계정 정보를 채팅에 다시 적지 않는다. 사용자의 이메일 등 개인정보를 외부 요청에 넣지 않는다.
 6. **결제 · 계정 설정은 사용자가 직접.** (예: R2 활성화에는 결제 수단 등록이 필요해서 KV로 바꿨다 → 9장)
 7. 사용자가 고르게 할 일(방법 선택, 커밋 여부 등)이 있으면 답 끝에 질문 하나로 묻는다.
+8. **새 화면 조각은 처음부터 React로** (2026-12-04 사용자가 규칙으로 정함): 창 · 메뉴 · 버튼 묶음 · 페이지 같은 새 UI는 `web/src/notes-ui/`(notes 안) 또는 `pages/` · `components/`에 .tsx로 만들고, 기존 코드와는 알림판(`app/ui/react-slots.js`) · `legacy.ts`로만 연결한다(9장 "React로 옮기기"). 기존 JS에 두는 것은 편집기 · 쪽 나눔 · 캐러셀 · 출력처럼 **편집기 핵심에 붙는 동작**뿐. 기존 JS의 작은 버그 수정은 그 자리에서 고쳐도 된다.
 
 ## 3. 기술 스택
 
@@ -42,7 +43,7 @@ Claude Code는 이 폴더에서 세션을 열면 이 파일을 자동으로 읽�
 | 파일 | **Cloudflare Workers KV** (`notes-blobs`, 바인딩 `BLOBS`): 본문 이미지 · 프로필 이미지 · 파일 보관함 |
 | 메일 | Resend API (비밀번호 재설정). 운영에는 키가 **아직 없음** |
 | 예약 작업 | Cron Trigger `17 18 * * *` (UTC = 한국 03:17) |
-| 화면 | `knowledge-notes/index.html` **단일 파일** (HTML·CSS·JS 약 4,300줄, 프레임워크 없음) + `sw.js` |
+| 화면 | **Vite 8 + React 19 + React Router 8** (`web/`). React는 바깥 틀(navbar · 페이지 이동 · 새 페이지)만, notes 화면 안(편집기 · 목록 · 창)은 기존 순수 JS 모듈(`web/src/app/`)을 감싸서 그대로. `@cloudflare/vite-plugin`이 개발 중 Worker도 같은 주소(8787)에 띄움. TanStack Query 5(`/market` 데이터). 필요하면 Zustand |
 
 Node 22 이상. TypeScript 7.
 
@@ -61,10 +62,25 @@ notes/
 ├─ docs/usage-guide.json      "사용법" 예시 note (seed:local이 넣음)
 ├─ scripts/seed-local.mjs     로컬 테스트 계정 + 예시 notes 만들기 (.test-account에 저장)
 ├─ migrations/                0000_init, 0001_page_settings, 0002_trash_versions_share_images, 0003_cloud_files
-├─ knowledge-notes/           화면(정적 파일)
-│  ├─ index.html              앱 전체
-│  ├─ sw.js                   서비스 워커 (캐시 이름 knotes-shell-v3)
-│  └─ _headers                보안 헤더 + "/", "/index.html", "/sw.js" no-cache
+├─ vite.config.js            Vite 설정 (root = web/, React 플러그인, 빌드 → dist/client, 로컬 D1·KV = .wrangler/state)
+├─ web/                       화면 원본 (빌드 결과 dist/는 Git 제외)
+│  ├─ index.html              HTML 뼈대: #root(React가 그림) + notes 화면 .app(hidden, React가 옮겨 보여 줌) + 창 · 측정용 요소
+│  ├─ tsconfig.json           React(.tsx) 타입 검사 (`npm run typecheck`가 서버와 함께 검사, .js는 검사 안 함)
+│  ├─ public/sw.js            서비스 워커 (캐시 이름 knotes-shell-v4)
+│  ├─ public/favicon.png      탭 아이콘 64px + apple-touch-icon.png 180px (로고와 같은 사진, index.html <link>)
+│  ├─ public/logo.jpg         navbar 왼쪽 위 로고 (2026-12-04 사용자가 준 얼굴 사진을 160px 정사각형 JPEG로 자름, CSS로 36px 사각, 모서리 4px)
+│  ├─ public/logos/           당근 · 중고나라 · 번개장터 공식 사이트 아이콘 (2026-12-04 사용자 허락 후 받음, 출처는 sites.tsx 주석. 상표는 각 회사 것)
+│  ├─ public/_headers         보안 헤더 + "/", "/index.html", "/sw.js" no-cache, "/assets/*" 1년 캐시
+│  └─ src/
+│     ├─ main.tsx             시작점: ① import './app/index.js'(notes 코드 실행) ② React 그리기
+│     ├─ App.tsx              BrowserRouter + navbar + 주소별 페이지 (/ notes, /market, /s/:token, 그 밖 → /)
+│     ├─ components/TopNav.tsx  위쪽 navbar (NavLink → aria-current)
+│     ├─ pages/NotesPage.tsx  빈 div에 notes 화면(.app)을 옮겨 보여 줌 (React 자식 넣지 말 것)
+│     ├─ pages/MarketPage.tsx 중고거래 모아보기: 키워드 탭(추가 · 삭제 · +N) · 수집 상태 · [피드 | 숨긴 글] · [카드 | 목록] · NEW · "12/4 09:12 · 4분 전" · 누르면 원문 판매글(새 탭, safeUrl로 그 사이트 https만). TanStack Query로 1분마다 다시 불러옴
+│     ├─ pages/market/        types.ts(API 약속: /api/market/keywords · :id/seen · items · :id/hidden), api.ts(부르기 + USE_MOCK 가짜 API — 지금 true, localStorage), queries.ts(useKeywords · useMarketNewCount — 페이지와 navbar가 캐시 공유), sites.tsx(사이트 · 로고 · 검색 주소 · safeUrl)
+│     ├─ notes-ui/            notes 화면 안에서 React로 옮긴 것 (④): NotesSlots.tsx(알림판 구독 → portal), Modal.tsx(창 틀 · LegacyIcon · UploadIcon · focusOnMount), HistoryDialog · ShareDialog · CloudDialog · AvatarDialog · PageSetupDialog(창), TrashView(휴지통 화면), ZoomControl([− 100% +]), MoreMenu(⋯ 메뉴), AcctMenu(계정 메뉴), AuthScreen(로그인 화면), legacy.ts(기존 JS 함수에 타입 붙이는 한곳)
+│     ├─ styles/              index.css가 base → layout → sheet → nav → market → responsive → print 순서로 @import
+│     └─ app/                 notes 앱 (예전 단일 파일의 스크립트를 섹션별로 나눈 것, 9장). index.js = 모듈을 예전 순서대로 import, bridge.js = React 연결
 └─ src/                       서버
    ├─ index.ts                진입점: 미들웨어(CSRF·로그인), 라우트 연결, 프로필 이미지 처리, /img /av /s 라우트, scheduled
    ├─ auth/index.ts           Better Auth 설정 (baseURL = BETTER_AUTH_URL || 접속 주소, 시도 제한, 재설정 메일)
@@ -104,9 +120,10 @@ Copy-Item .dev.vars.example .dev.vars   # 처음 한 번, BETTER_AUTH_SECRET을 
 npm run db:migrate:local
 npm run dev                             # http://localhost:8787
 ```
-- Claude 데스크톱 앱에서는 Bash로 서버를 띄우지 말고 **preview_start `{name: "knowledge-notes"}`** 를 쓴다 (`.claude/launch.json`: `node node_modules/wrangler/bin/wrangler.js dev --port 8787 --test-scheduled`).
+- Claude 데스크톱 앱에서는 Bash로 서버를 띄우지 말고 **preview_start `{name: "knowledge-notes"}`** 를 쓴다 (`.claude/launch.json`: `node node_modules/vite/bin/vite.js`, 화면을 고치면 바로 반영).
+  빌드 결과(배포될 파일 그대로)를 보려면 `npm run build` 후 **`{name: "knowledge-notes (build)"}`** (vite preview, 같은 8787 포트라 dev를 먼저 끈다). 서비스 워커 · 오프라인 시험은 이쪽에서.
 - `wrangler.jsonc`의 바인딩을 바꾸면 미리보기 서버를 **껐다 켜야** 한다 (preview_stop → preview_start).
-- 정리 작업 시험: `http://localhost:8787/__scheduled`.
+- 정리 작업 시험: `http://localhost:8787/cdn-cgi/handler/scheduled` (예전 `/__scheduled`는 vite에서 안 됨).
 
 ### 6-2. 로컬 계정
 - 사용자가 요청해서 만든 로컬 **admin** 계정으로 미리보기에 로그인돼 있다 (비밀번호는 사용자가 안다 — 채팅에 적지 말 것).
@@ -115,9 +132,9 @@ npm run dev                             # http://localhost:8787
 
 ### 6-3. 검사
 ```powershell
-npm run check        # 타입 검사 + 업로드 없는 배포 점검 (CI와 같음)
+npm run check        # 타입 검사 + 화면 빌드 + 업로드 없는 배포 점검 (CI와 같음)
 ```
-- 화면 JS 문법 검사: index.html의 가장 긴 `<script>` 내용을 파일로 빼서 `node --check`.
+- 화면 JS 문법 검사: `npm run build` (또는 파일마다 `node --check web/src/app/…js`).
 - 스키마를 바꾸면 `npm run db:generate -- --name 이름` → `migrations/`에 SQL 생성 → `npm run db:migrate:local`. CI가 마이그레이션 누락을 잡는다.
 
 ### 6-4. 미리보기 시험 요령 (겪은 함정)
@@ -125,15 +142,17 @@ npm run check        # 타입 검사 + 업로드 없는 배포 점검 (CI와 같
 - 자바스크립트로 커서를 옮긴 직후 버튼을 누르면 `selectionchange`가 아직 안 돌아서 예전 위치에 적용된다 → 150ms쯤 기다린 뒤 클릭.
 - 끝나면 `resize_window {preset: "desktop"}`으로 되돌린다. 편집 시험은 **취소 → 버리기**.
 - 서버 API 시험은 Python(urllib) 스크립트로 임시 계정을 만들어서 한다. Better Auth 쿠키 요청에는 **`Origin` 헤더가 필수**(없으면 403 MISSING_OR_NULL_ORIGIN). 쓰기 요청에는 `X-Requested-With: knotes`.
-- 큰 파일 수정은 scratchpad에 Python 스크립트를 써서 `python -I script.py`로 실행(문자열 정확히 1번 나오는지 assert). Git Bash heredoc 안의 한글·따옴표가 깨지는 경우가 있어 **Write 도구로 스크립트 파일을 만드는 편이 안전**하다.
+- 미리보기의 첫 로드가 서버보다 빨라 서비스 워커 캐시(예전 화면)가 뜰 때가 있다 → `[...document.scripts].map(s => s.src)`로 `/src/main.tsx`(dev)인지 확인하고 새로 고침.
+- 여러 줄 수정은 scratchpad에 Python 스크립트를 써서 `python -I script.py`로 실행(문자열 정확히 1번 나오는지 assert). Git Bash heredoc 안의 한글·따옴표가 깨지는 경우가 있어 **Write 도구로 스크립트 파일을 만드는 편이 안전**하다.
 - 커밋 시 CRLF→LF 경고는 무시해도 된다.
+- 미리보기(dev)를 켠 채 `npm run build` / `npm run check`를 돌리면 vite dev 서버가 스스로 다시 시작하면서 라이브러리 캐시 번호가 어긋나, 화면이 반쯤만 뜨고(readyState interactive, #root 비어 있음) 멈출 수 있다 → preview_stop → preview_start로 다시 켠다.
 
 ## 7. 배포 방법
 
 - GitHub의 Deploy 워크플로는 `CLOUDFLARE_API_TOKEN` Secret이 **없어서 배포 단계를 건너뛴다.** 실제 배포는 이 PC에서:
 ```powershell
 git switch main; git pull
-$env:CI = "true"; npm run deploy   # 타입 검사 → 운영 D1 마이그레이션 → wrangler deploy
+$env:CI = "true"; npm run deploy   # 타입 검사 → vite build → 운영 D1 마이그레이션 → wrangler deploy
 ```
   (Git Bash에서는 `CI=true npm run deploy`. CI=true면 마이그레이션 확인 질문에 자동으로 yes)
 - 배포 후 확인: `curl https://notes.kyyyy8629.workers.dev/api/config` → `{"passwordReset":false,"images":true,"files":true}`, `/api/files`는 로그인 없이 401.
@@ -161,19 +180,32 @@ $env:CI = "true"; npm run deploy   # 타입 검사 → 운영 D1 마이그레이
 
 보안: 쓰기 요청은 같은 출처 + `X-Requested-With: knotes` 헤더 확인(CSRF), `/api/*` 응답은 `Cache-Control: no-store`, 이미지·파일 응답은 `nosniff` + `sandbox` CSP, 파일은 항상 attachment로 내려보냄.
 
-## 9. 화면(`knowledge-notes/index.html`) 구조
+## 9. 화면(`web/`) 구조
 
-섹션 주석 `/* ---------- 이름 ---------- */`으로 나뉜다 (줄 번호는 대략):
-CSS(1~770) → HTML sanitizer(~780) → 마크다운→HTML(~910, 예전 백업의 body 가져오기용) → Storage(~1117) → 서버 통신 `api()`(~1163) → 오프라인 저장 IndexedDB(~1266) → 계정(~1382) → Helpers(~1499) → A4 pagination · 쪽 설정(~1527) → Render(~1686) → 그룹 · 메뉴 → **Editor(~2272)** → 표 편집(~2635) → Actions → 휴지통 → 버전 기록 → 공유 링크 → Events(~3287) → 이미지 크기조절(~3450) → 공용 창 `openModal()`(~3635) → 프로필 이미지 창(~3666) → **파일 보관함(~3845)** → 로그인(~4077) → Init(~4300)
+예전 단일 파일(`knowledge-notes/index.html`, PR #10까지)의 스크립트를 2026-12-04에 Babel로 분석해 **동작 그대로** 섹션별 ES 모듈로 나눴다(쪽 나눔 결과를 예전 코드와 비교해 같음을 확인). **파일마다 맨 위에 설명 주석**(하는 일 · 주요 함수 · 연결 · 주의)이 있고, 함수마다 한 줄 설명이 있다 — 새 파일 · 함수도 같은 모양으로 단다. `web/src/app/`:
+- `core/` base.js(상수 · `$` · `state` · `main` 등, import 없음), **store.js**(`S`), helpers.js, theme.js, events.js(목록 · 끌기 · 캐러셀 입력), global-events.js(대화 상자 · **단축키 keydown** · 출력 · beforeunload · resize)
+- `lib/` sanitize.js, markdown.js / `data/` storage.js, api.js(`api()`), sync.js(서버 동기화), offline.js(IndexedDB)
+- `account/` account.js(계정 버튼 · 메뉴 열기/닫기 · 메뉴 항목 실행 `onAcct`), avatar.js(프로필 이미지 저장 · 삭제), login.js(`showAuth` · 로그인/가입/재설정 서버 요청 · 로그아웃) / `cloud/cloud-files.js`(파일 보관함 데이터 · 올리기 엔진) / `ui/` icons.js(`ICON`, `svg()`, import 없음), modal.js(React 창 열기 · 닫기), react-slots.js(알림판)
+- `page/` measure.js, page-settings.js(여백 · 줄 간격 상수, import 없음), paginate.js(`paginate()` · `renderSheets()` · `fit()`), page-setup-dialog.js(머리글 · 바닥글 값 읽기 · 적용 + 편집 본문 준비), zoom.js(화면 확대/축소 배율 · Ctrl+휠)
+- `view/` render.js(목록), page-view.js(쪽 보기 방식), carousel.js, screens.js(`editToolbar()` · 빈 화면 · `renderHelp()` 사용법)
+- `list/` groups.js, menus.js(오른쪽 클릭), drag-order.js / `notes/` actions.js(`startEdit`/`endEdit` 등), trash.js, versions.js, print.js / `share/` share-link.js, share-view.js
+- `editor/` editor.js, toolbar.js(`FMTBAR` · `MARGIN_CONTROL`), edit-layout.js(점선 · `layoutSide()` · `pageStartEl()`), insert-now.js(F5), **history.js**(편집 기록), quick-input.js(빠른 제목 · 내어쓰기), table-bar.js, font-size.js, insert-image.js, table.js, image-resize.js
+- 모듈 규칙: 여러 파일이 **값을 바꾸는** 변수는 `core/store.js`의 `S` 객체 속성이다(`S.notes`, `S.carIdx`, `S.currentUser`, `S.config` …). ES 모듈은 다른 파일의 `let`에 대입할 수 없어서. 읽기만 하는 값 · 함수는 그냥 export/import.
+- **불러오는 순간(최상위 코드에서) 다른 파일의 값을 쓰면** 그 값은 import가 없는 파일(base.js, icons.js, page-settings.js, store.js)에 둔다. 모듈끼리 서로 import하는 고리 때문에 아직 실행 안 된 파일의 `const`를 읽으면 "Cannot access 'X' before initialization"으로 화면 전체가 멈춘다(처음 나눌 때 `ICON`에서 겪음). 함수는 hoisting되어 괜찮다.
+- **React 감싸기 (2단계)**: `main.tsx`가 notes 코드(`app/index.js`)를 먼저 실행하고 React를 그린다. `App.tsx`가 `<Activity mode={notes면 visible, 아니면 hidden}><NotesPage/></Activity>`로 notes를 **항상 붙여 둔 채 숨기기만** 한다(편집 중 내용 · 편집 기록 · 커서 유지). `NotesPage`의 useEffect → `bridge.js` `showNotes(host)`(index.html의 `.app`을 host div로 appendChild, hidden 해제, resize 이벤트로 A4 크기 다시 맞춤), 정리 함수 → `hideNotes()`(이미지 선택 상자 · 색 고르기 · 오른쪽 클릭 메뉴 · 계정 메뉴 닫고 hidden). `.app`은 React가 만들지 않으므로 다시 만들어지지 않는다. 주소가 바뀔 때마다 `setCurrentPage()`가 `document.body.dataset.page`(notes | market | share)를 넣고, global-events.js가 notes가 아니면 notes 단축키(Enter, F5, ← → 등)를 쓰지 않는다. 공유 화면(/s/:token)은 React가 아무것도 그리지 않고 기존 코드(share-view.js)가 그린다.
+- **React로 옮기기 (④, 진행 중)**: 편집기 · 쪽 나눔 · 캐러셀 · 출력은 옮기지 않고, 창 · 메뉴 · 목록을 하나씩 `web/src/notes-ui/`로 옮긴다. 데이터의 주인은 그대로 기존 코드(`S`, `state`) — React는 읽고, 바꿀 때는 기존 함수(restoreNote 등)를 부른다. 연결은 **알림판 `app/ui/react-slots.js`**(import 없음, 자리 5개: modal · main · zoom · menu(⋯ `more` · 계정 `acct`) · auth): 기존 코드가 `openReactModal(kind, props)`(ui/modal.js) · `setMainSlot({kind, el, rev})` · `setZoomSlot(...)` · `setMenuSlot(...)`를 적으면 `NotesSlots`(App.tsx에 항상 있음)가 portal로 그린다. 창이 닫혀도 계속 돌아야 하는 것(파일 올리기 대기열)은 기존 코드에 두고 작은 알림(`subscribeCloud` · `getCloudRev`)으로 React에 알린다. `closeModal()` · `modalOpen()`은 React 창도 본다(Esc · F5 · 단축키 막기가 그대로 동작). 휴지통은 `renderTrash()`가 #main에 `#trashRoot`(`.react-slot` = display: contents)를 두고 rev를 올린다 → 기존 `render()`가 불리면 React가 다시 그림, `renderMain()`이 다른 화면으로 갈 때 자리를 내린다. React 컴포넌트는 기존 함수를 `legacy.ts`를 거쳐서만 쓴다. 클래스 이름을 기존과 같게 해서 CSS는 그대로. 옮긴 것: 창 5개 전부(버전 기록 · 공유 링크 · 파일 보관함 · 프로필 이미지 · 머리글/바닥글 — 예전 HTML 창 `#modal` · `openModal()` · `#cloudFile` · `#avatarFile`은 지움, 파일 입력은 각 창 안에), 휴지통 화면, 화면 크기 버튼(`#zoomSlot` 자리, 배율 계산 fit() · Ctrl+휠은 JS), 보기 막대 ⋯ 메뉴(`closeCtx()`가 오른쪽 클릭 메뉴와 함께 닫음, `ctxOpen()`), 계정 메뉴(`openAcctMenu()` · `acctMenuOpen()` · `closeAcctMenu()`, 항목은 기존 `onAcct(act)` 실행, 계정 버튼 자체는 JS 그대로 `updateAccount()`), 로그인 화면(`showAuth(mode, message, ok)` → auth 자리, rev가 key라 다시 부르면 입력 칸 처음부터. 입력 확인 · 오류 · 흔들기 · 로그인↔가입↔찾기 이동은 React, 서버 요청은 login.js `signIn` · `requestPasswordReset` · `resetPassword`, 성공하면 기존 코드가 `enterApp()`으로 화면을 내림. 예전 `#auth` · `#acctMenu` HTML은 지움). 머리글/바닥글 창의 Enter = 적용은 창이 직접 처리(global-events.js에서 뺌). 개발 모드는 StrictMode라 effect가 붙었다 떼었다 다시 붙는다 → "창이 살아 있나" ref는 붙을 때 true로 다시 넣을 것(프로필 창에서 겪음). React의 `autoFocus`는 div에 안 되므로 `ref={focusOnMount}`. 다음 후보: note 목록(가장 어려움, 이때 알림 붙은 저장소를 도입). 로그인 화면 시험은 admin을 로그아웃하지 않고 `import('/src/app/account/login.js')`로 `showAuth()` · `sessionExpired()`를 부르고, 로그인 · 재설정 요청은 fetch를 가로채 가짜 응답(성공이면 get-session의 admin user)으로 했다(쿠키가 바뀌지 않음).
+- **위쪽 navbar** (`components/TopNav.tsx`, `styles/nav.css`, 높이 `--nav-h` 44px → `.app` 높이 = 화면 − 44px): 로고(얼굴 사진 `logo.jpg`, 예전 문서 아이콘 대신 · /) · **NOTES**(사용자 요청으로 대문자, navbar에서만) · 중고거래 **+N 배지**(모든 키워드의 새 글 수 합 = `newCount`, 1분마다 갱신, notes 화면에 있어도 늘어남, 로그인 화면에서는 부르지 않음). React Router `NavLink`가 지금 링크에 `aria-current="page"` → 주황 밑줄. 로그인 화면(`body.locked`)에서는 숨기고 공유 화면에서는 그리지 않는다. 출력에는 안 나온다.
+- **새 페이지 추가** = `App.tsx`의 `pageOf()` · `<Routes>` + `components/TopNav.tsx`의 `LINKS` + `pages/새페이지.tsx` + 서버 `src/index.ts` PAGES(그 주소로 바로 들어와도 index.html을 내보내게). `/market`은 화면까지 있고 데이터는 가짜 API(`market/api.ts` USE_MOCK)다. 사용자 결정(2026-12-04): 검색 화면이 아니라 **워커(Cron)가 키워드별로 자동 수집 → 화면은 API에서 읽어 자동 표시**, 키워드는 화면에서 추가/삭제(서버 저장), 숨기기(숨긴 글 공간 따로), 새 글 표시(기준 시각 seenAt도 서버 저장 — 피드를 열면 바로 저장해서 배지가 줄고, 화면의 NEW는 열기 전 기준으로 유지), 자동 새로 고침, 시각 + 몇 분 전, 카드/목록 보기, navbar 배지 +N, 글을 누르면 원문 판매글(예시 데이터는 그 사이트의 키워드 검색 결과). 서버를 만들면 `types.ts`의 주소 · 모양대로 구현하고 USE_MOCK = false (수집 전에 세 사이트 약관 · robots.txt 확인). 새 페이지는 React로 만든다 (CSS는 `.route-page` 틀, Tailwind는 쓴다면 preflight 끄고).
 
 핵심 요소:
+- **보기 화면 위쪽 막대**: 뒤로, 쪽수, 저장 상태, [캐러셀 | 아래로], 편집, 기록 · 공유 · 삭제 · PDF(`.tb-more`), ⋯(`.more-btn`), 출력. 오른쪽 화면(`.main`, `container: main`) 폭이 **860px 이하**면 container query로 `.tb-more`를 숨기고 ⋯를 보인다 → `moreMenu()`(list/menus.js) → React `MoreMenu.tsx`(버튼 아래 오른쪽 맞춤, 다시 누르면 · 바깥 클릭 · Esc로 닫힘). 359px 이하면 쪽수 글자도 숨김. 휴지통 막대는 560px 이하에서 개수 글자 숨김 · "삭제" · "비우기"로 짧게(.btn-label). 좁은 화면 목록은 `.app { grid-template-columns: minmax(0, 1fr) }`(띄어쓰기 없는 긴 제목이 화면을 넓히던 것 고침). 2026-12-04 사용자가 ⋯ 더보기 방식을 고름. 320 · 360 · 375 · 600 · 760 · 1024 · 1280px에서 가로 넘침 없음 확인.
 - **위쪽 편집 막대** `editToolbar()`: 뒤로, 쪽수, 저장 상태, 편집 방식 두 칸 버튼 [캐러셀 | 한 장으로] (`viewBtn('edit')`), 취소, 저장, 출력. (서식/마크다운 전환은 없앰 → 편집은 서식 편집 하나)
 - **서식 도구 막대** `FMTBAR` (`#fmtbar`, `.tb-grp` 무리, 좁으면 두 줄로 접힘 / 휴대폰은 한 줄 가로 스크롤. 2026-12-03에 현대적 디자인을 시도했다가 사용자가 **예전 디자인으로 되돌리라**고 함 → 디자인 바꾸기 전에 먼저 물을 것):
   되돌리기 | **여백** `#marginSel` · **줄 간격** `#lhSel`(`MARGIN_CONTROL`) | 글자 크기 −/`#sizeSel`/+ | B I U S 글자색 형광펜 서식지우기 | **정렬 버튼 4개** | 링크 이미지 표 구분선 쪽나눔 | "머리글·바닥글" 버튼(`PAGE_CONTROLS` → `openPageSetup()` 창).
   문단 스타일 고르기(본문/제목 1~3/인용/코드)는 사용자 요청으로 **없앰** → 제목은 `# ` 빠른 제목으로만, 인용 · 코드 블록은 새로 만들 수 없음(기존 문서 것은 그대로 보이고 편집됨).
   글머리·번호·체크리스트 버튼은 사용자 요청으로 **없앰** (그래서 `- `·`1. ` 자동 목록도 만들지 않음).
 - **표 막대** `#tblBar`: 커서가 표 안에 있으면 표 위에 뜬다 (`placeTblBar()`): **머리글 행 · 머리글 열** 켜고 끄기(`hdrState()`/`applyHeaders()`, 첫 행 · 첫 열 칸을 th로, 행·열을 넣고 지워도 유지), 위/아래 행, 왼쪽/오른쪽 열, 행·열 삭제, 열 너비 같게, 표 삭제. 열 경계를 끌어 너비 조절(`<colgroup>` %).
-- **머리글 · 바닥글 창** (`openPageSetup()`, 제목 "머리글 · 바닥글"): 머리글 · 바닥글(자동/직접/없음) · 쪽 번호 + 작은 A4 미리보기(`drawPagePreview()`, 여백 · 줄 간격은 막대에서 고른 값으로 그림). 여백 · 줄 간격은 사용자 요청으로 창에서 뺌. 적용 = `applyPageSetup()` → `changePageSetting()` → `syncPageControls()`.
+- **머리글 · 바닥글 창** (`openPageSetup()`, 제목 "머리글 · 바닥글"): 머리글 · 바닥글(자동/직접/없음) · 쪽 번호 + 작은 A4 미리보기(React `PageSetupDialog.tsx`의 `PagePreview`, 여백 · 줄 간격은 막대에서 고른 값 `pageSetupInfo()`로 그림). 여백 · 줄 간격은 사용자 요청으로 창에서 뺌. 적용(버튼 · 입력 칸 Enter) = `applyPageSetup({header, footMode, footText, pageNum})` → `changePageSetting()` → `syncPageControls()`.
 - **F5 = 지금 시각 넣기** (`insertNow()`, 모양 `2026-12-02 15:15`): 편집 중일 때만 가로채서 커서 위치(본문 · 제목 · 창 입력 칸)에 넣는다. 편집 중이 아니거나 Ctrl+F5면 브라우저 새로 고침 그대로.
 - **빠른 제목** (`autoHeading()`): 일반 문단 맨 앞에서 `# `/`## `/`### ` → 제목 1·2·3(h2·h3·h4). 바로 다음 Backspace면 `undoAutoHeading()`이 글자로 되돌린다. 다른 마크다운 규칙(굵게 등)은 사용자가 "우선 제목만"이라고 해서 아직 없음.
 - **내어쓰기 = Shift+Tab** (`hangIndent()`, 한글과 같은 키): 커서의 가로 위치에 문단의 둘째 줄부터 맞춘다. `padding-left: Xmm; text-indent: -Xmm` 짝으로 저장(`setHang()`/`hangOf()`, sanitizer가 이 짝만 남김). 문단 맨 앞에서 누르면 해제. 문단 · 제목만 (목록은 기존 outdent, 표 · 코드 · 인용 제외). Enter로 다음 문단에 이어지고(한글과 같음), `# ` 빠른 제목으로 바꿔도 유지.
@@ -185,12 +217,13 @@ CSS(1~770) → HTML sanitizer(~780) → 마크다운→HTML(~910, 예전 백업�
   - 화면과 출력의 쪽 나눔을 맞추려고 `paginate()`가 장마다 `start`(맨 위 블록 번호 k · tag · 목록/표 행 번호 sub)를 돌려주고, `layoutSide()`가 그 블록(또는 li/tr)에 `data-pgbreak`(CSS `break-before: column`)를 단다. sanitizer가 요소를 새로 만들기 때문에 저장되지 않는다. 블록 수가 다르면 표시 없이 브라우저가 나눈다.
   - 다단 안에서 글자 없는 용지 빈 곳을 누르면 그 장의 가장 가까운 줄로 커서(main mousedown). 장을 넘어 나뉜 표의 표 막대는 커서가 있는 조각 위에 뜬다.
   - 편집 `down`(한 장으로): 예전 방식(긴 용지 한 장 + 다음 장 시작 위치에 주황 점선 `#markers`). A4 폭이면 점선은 paginate의 y로 긋고, 좁은 화면(≤760px, 용지 폭이 A4가 아니라 글이 다시 흐름)은 그 장의 첫 블록 · li · tr(`pageStartEl()`) 바로 위에 긋는다(창 크기가 바뀌면 다시 그림). 예전에는 좁은 화면에서 점선을 숨겨서 쪽 구분 · 보던 장 편집이 안 됐다. 보던 장에서 편집을 시작하면 장을 넘어 이어지는 목록 · 표는 그 장의 첫 항목 · 첫 행으로 커서. 편집을 끝낼 때 지금 장 = 커서가 보이면 커서의 장, 안 보이면 화면 위쪽 1/3의 장, 맨 아래까지 내렸으면 마지막 장. 보기 `down`: 장을 아래로 쌓기.
+- **화면 크기(확대/축소)** `page/zoom.js` (2026-12-04 사용자 요청: "편집창 크기만 조정" → 화면 확대/축소만, 오른쪽 아래 버튼): `.workspace` 오른쪽 아래 `[− 100% +]`(`zoomCtl()`가 빈 자리 `#zoomSlot`을 두고 React `ZoomControl.tsx`가 그림, 보기 · 편집 화면). `S.zoom`(null = 화면에 맞춤, 0.5~2, localStorage `knotes.zoom`) → `fit()`이 용지 zoom을 정하고 `S.zoomNow` · `syncZoomCtl()`(알림판 zoom 자리, 값이 같으면 알리지 않음)로 버튼 표시. 단계 50/67/75/80/90/100/110/125/150/175/200%, 숫자 누르면 맞춤, 용지 위 Ctrl+휠(트랙패드 오므리기 포함, rAF로 묶음). 아래로 보기 · 한 장으로 편집은 200%까지(옆 스크롤, 화면 가운데 보던 곳 유지), 캐러셀은 화면 폭까지(`cap`, 넘으면 + 꺼짐 — 휴대폰 캐러셀은 맞춤 크기가 거의 최대). 휴대폰 편집은 숨김. 출력 · 쪽 나눔 · 공유 화면 · 창 미리보기(fitInto)에는 영향 없음, 휴지통 미리보기에는 같은 배율이 적용된다.
 - **바닥글 자동** = `footLabel(n)`: 제목, 빈 문서(layout `blank`, 새 note 기본값)는 **첫 줄**(`firstText`).
 - **왼쪽 아래**: `.side-row`에 휴지통 `#trashBtn` + 파일 보관함 `#cloudBtn`(config.files일 때만), 그 아래 계정 버튼 `#acctBtn`(메뉴: 프로필 이미지, 이름, 비밀번호, 가져오기/내보내기, 로그아웃 등).
-- **파일 보관함** `openCloud()`: 끌어다 놓기/고르기(여러 개, XHR로 진행률, 한 번에 하나씩), 내려받기 링크, 삭제는 두 번 누름(3초), 사용량 막대. 로그아웃 시 올리기 중단.
-- **프로필 이미지 창**: 끌어다 놓기·붙여넣기 → 자르기(이동·확대·회전, 미리보기) → 256px JPEG data URL을 update-user로 보냄 → 서버가 `/av/<id>`로 바꿔 돌려줌.
-- **오프라인**: notes는 IndexedDB(`knotes`/`kv`, 키 `u:<userId>`), 서비스 워커가 화면은 network-first(no-cache), `/img/`·`/av/`는 cache-first(`knotes-img`). `sw.js`를 바꾸면 `SHELL` 숫자를 올린다.
-- UI 용어: 메모를 **"note / notes"**(영어 단어)로 표기한다 (예: "새 note", "notes 4개"). 바꾸지 말 것.
+- **파일 보관함** `openCloud()` → `CloudDialog.tsx`: 끌어다 놓기(창 어디든)/고르기(여러 개, XHR로 진행률, 한 번에 하나씩), 내려받기 링크, 삭제는 두 번 누름(3초), 사용량 막대. 올리기는 cloud-files.js가 맡아 창을 닫아도 계속, 로그아웃 시 `resetCloud()`로 중단.
+- **프로필 이미지 창** `AvatarDialog.tsx`: 끌어다 놓기·붙여넣기 → 자르기(이동·확대·회전, 미리보기, 캔버스에 직접 그림) → 256px JPEG data URL → `saveAvatarImage()`(avatar.js)가 update-user로 보냄 → 서버가 `/av/<id>`로 바꿔 돌려줌. 시험할 때 admin 이미지를 바꾸지 않도록 저장 요청은 가로채서 실패시켰다.
+- **오프라인**: notes는 IndexedDB(`knotes`/`kv`, 키 `u:<userId>`), 서비스 워커가 화면(`/`)은 network-first(no-cache)로 받으면서 그 HTML에 적힌 `/assets/*.js|css`도 캐시에 넣고 안 쓰는 예전 파일은 지운다(`cacheShell()`), `/assets/`는 cache-first, `/img/`·`/av/`는 cache-first(`knotes-img`). `sw.js`를 바꾸면 `SHELL` 숫자를 올린다(지금 v4).
+- UI 용어: 메모를 **"note / notes"**(영어 단어)로 표기한다 (예: "새 note", "notes 4개"). 바꾸지 말 것. 예외: 위쪽 navbar 링크만 "NOTES"(2026-12-04 사용자 요청).
 - 사용법 도움말 표는 `renderHelp()` 안에 있다. 기능을 바꾸면 같이 고친다.
 
 ## 10. 지금까지의 작업 기록
@@ -208,24 +241,40 @@ CSS(1~770) → HTML sanitizer(~780) → 마크다운→HTML(~910, 예전 백업�
 | PR #8 (bd12e1d) | 마크다운 편집 제거 · 빠른 제목 · 내어쓰기 · 표 머리글 열 · 편집 기록(Ctrl+Z) · 문단 스타일 고르기 제거 · 여백/줄 간격 위치 이동 · 머리글/바닥글 창 정리 |
 | PR #9 | 첫 화면 = 로그인, 쪽 보기(보기 [캐러셀 / 아래로] · 편집 [캐러셀 / 한 장으로], 기본 캐러셀), 보던 장에서 편집 시작 · 돌아오기, 좁은 화면 한 장으로 편집 점선 |
 | PR #10 | 편집 방식이 보기 방식을 따름 (아래로 보기 → 한 장으로 편집, 하나의 설정 `knotes.pageView`) |
+| `feature/vite-split` 624ed99 (머지 전) | 프론트 1단계: Vite로 빌드 · 화면 코드를 모듈 48개로 나눔(동작 그대로) · 위쪽 navbar + `/market` 자리 · 서비스 워커가 빌드 파일 캐시 |
+| `feature/vite-split` (커밋 전) | 프론트 2단계: React 19 + React Router(App.tsx · TopNav · pages/), notes는 `<Activity>` + bridge.js로 감싸기, router.js 삭제, web/tsconfig.json, 프론트 파일마다 설명 주석, 오프라인 표시 버그 수정(보낼 변경이 없으면 연결 확인 후 지움), `/market` 모아보기 화면(키워드 탭 · 숨긴 글 · NEW · 자동 새로 고침 · 카드/목록 · 원문 링크, 새 글 기준 서버 저장, 가짜 API, 공식 로고), navbar NOTES · 중고거래 +N 배지, ④ 시작: 버전 기록 · 공유 링크 창 · 휴지통 화면 React로(notes-ui/, 알림판 react-slots.js), 써 보며 찾은 버그 수정(휴지통 화면에서 오른쪽 클릭 삭제 시 목록 안 바뀜 · 다른 페이지로 갈 때 창 닫기(hideNotes) · 버전 기록 미리보기가 창 크기를 안 따름 · 좁은 화면 .tb-title 한 글자씩 줄바꿈), 좁은 화면 막대 넘침 수정(⋯ 더보기 메뉴, container query 860px, 휴지통 막대 짧은 글자, 목록 화면 minmax(0, 1fr)), 화면 확대/축소(page/zoom.js, 오른쪽 아래 [− 100% +] · Ctrl+휠), ④ 계속: 파일 보관함 · 프로필 이미지 · 머리글/바닥글 창 · 화면 크기 버튼 · ⋯ 메뉴 React로(예전 HTML 창 #modal 삭제, 알림판 zoom · menu 자리), 계정 메뉴 · 로그인 화면 React로(알림판 auth 자리, #auth · #acctMenu 삭제) |
 
 PR #10까지 운영에 배포됨.
-원격에 머지된 브랜치(`feature/page-settings-avatar`, `chore/claude-config`, `feature/cloud-files`)가 남아 있다 — 지워도 됨(사용자에게 물어볼 것).
+프론트 전환 계획(사용자와 합의, 2026-12-04): ① Vite로 파일 나누기(완료) → ② React 19 + React Router 도입, notes 화면은 감싸서 `/`(완료, 커밋 전) → ③ `/market` 중고거래 검색 페이지(TanStack Query + 서버 `/api/market/*`, 사이트 약관 · robots.txt 먼저 확인) → ④ notes의 창 · 목록을 차례로 React로(시작함, ③ 서버는 사용자가 "우선 놔두라"고 해서 뒤로 미룸, 사이트는 당근 · 중고나라 · 번개장터 세 곳만). 편집기는 직접 만든 지금 코드를 유지(Tiptap · Lexical 쓰지 않음), CSS도 지금 그대로(Tailwind는 쓴다면 초기화 끄고 새 화면에만).
 
-## 11. 남은 일 · 아이디어 (사용자가 시키면)
+## 11. 남은 일 · 보류 목록 (사용자가 시키면, 2026-12-04 정리)
 
-결정 대기:
-- **워커 주소 변경**: 사용자가 방법을 물어봄. 선택지 ① 계정 서브도메인 변경(대시보드, 사용자가 직접) ② `wrangler.jsonc`의 `name` 변경 → 새 워커가 생기므로 `BETTER_AUTH_SECRET` 등 비밀값을 새 워커에 다시 넣고 예전 워커 삭제 ③ 내 도메인 연결(+ `BETTER_AUTH_URL` 고정). 주소가 바뀌면 다시 로그인 필요, 예전 공유 링크 깨짐, 오프라인 저장본은 새로 받음.
-- **Claude 세션 기록 옮기기**: 세션 기록은 `C:\Users\SAMSUNG\.claude\projects\C--Users-SAMSUNG-Desktop-notes\`(약 28MB)에 있고 저장소에 없음. 사용자가 "우선 놔두라"고 함. 기록에 이메일 · 로컬 테스트 계정 정보가 있으니 공개 장소에 올리지 말 것.
-- **RESEND_API_KEY**: 넣으면 비밀번호 찾기가 켜진다 (`npx wrangler secret put RESEND_API_KEY`, 사용자가 직접 값 입력). 다른 사람에게 보내려면 Resend 도메인 인증 + `MAIL_FROM` 변경.
-- Dependabot PR #1, #2 (actions/checkout, setup-node 4→7) 열려 있음.
+**A. 지금 브랜치 마무리** (`feature/vite-split`, 624ed99 이후 전부 커밋 전)
+- 커밋 → 푸시 + PR은 한 번에(사용자: "푸쉬와 pr은 한번에 하자 나중에") → 머지 → 배포. 배포하면 운영 화면이 Vite · React 버전으로 바뀌고 서비스 워커가 v3 → v4.
 
-이전 세션이 제안했지만 사용자가 아직 고르지 않은 것:
-- 나머지 마크다운식 빠른 입력(`**굵게**`, `> 인용`, `---`, 마크다운 붙여넣기) — 사용자가 "우선 제목만"이라고 함. 시키면 진행.
-- 고르기 목록에 기본값 표시 ("1.7 (기본)", "보통 (기본)", "10.5 (기본)") — 도구 막대가 1440px에서도 두 줄이 될 수 있음. 보류.
+**B. 진행 중인 계획**
+- ③ `/market` 서버: 세 사이트(당근 · 중고나라 · 번개장터만) 약관 · robots.txt 확인 → D1 테이블 + `/api/market/*`(`types.ts`대로) → `USE_MOCK = false` → Cron 수집기(요청 50개/회 한도 → 키워드 약 16개). 사용자가 "우선 놔두라"고 함.
+- ④ React로 옮기기 다음 후보: note 목록(알림 붙은 저장소 도입). 창 · 휴지통 · 화면 크기 버튼 · ⋯ 메뉴 · 계정 메뉴 · 로그인 화면은 끝남.
+
+**C. 사용자가 고르기만 하면 되는 것**
+- Dependabot PR #1, #2 (actions/checkout, setup-node 4→7) 머지 여부.
+- 머지된 원격 브랜치(`feature/page-settings-avatar`, `chore/claude-config`, `feature/cloud-files`) 지우기.
+- CSP의 `script-src 'unsafe-inline'` 빼기 (빌드 후 인라인 스크립트 없음, `_headers`와 `src/index.ts` 두 곳).
+- `npm install` 때 esbuild · workerd 설치 스크립트 차단 경고 — 허용할지.
+- 오프라인으로 시작한 뒤 연결되면 서버의 최신 데이터를 다시 불러오지 않음(로컬 변경을 보내기만 함) — 확인 · 고칠지.
+
+**D. 사용자가 직접 해야 하는 것** (값 입력 · 대시보드 · 결제)
+- **RESEND_API_KEY**: 넣으면 비밀번호 찾기가 켜진다 (`npx wrangler secret put RESEND_API_KEY`, 값은 사용자가 입력). 다른 사람에게 보내려면 Resend 도메인 인증 + `MAIL_FROM` 변경.
+- **워커 주소 변경**: ① 계정 서브도메인 변경(대시보드) ② `wrangler.jsonc`의 `name` 변경 → 새 워커라 `BETTER_AUTH_SECRET` 등을 다시 넣고 예전 워커 삭제 ③ 내 도메인 연결(+ `BETTER_AUTH_URL` 고정). 주소가 바뀌면 다시 로그인, 예전 공유 링크 깨짐, 오프라인 저장본 새로 받음.
+- **GitHub 자동 배포**: `CLOUDFLARE_API_TOKEN` Secret을 넣으면 main push 때 자동 배포.
+- **Claude 세션 기록 옮기기**: `C:\Users\SAMSUNG\.claude\projects\C--Users-SAMSUNG-Desktop-notes\`(약 28MB). 사용자가 "우선 놔두라"고 함. 이메일 · 로컬 테스트 계정 정보가 있으니 공개 장소에 올리지 말 것.
+
+**E. 아이디어** (사용자가 "있으면 좋을 기능은 만들지 말라"고 함 → 먼저 묻고 시킨 것만)
+- 나머지 마크다운식 빠른 입력(`**굵게**`, `> 인용`, `---`, 마크다운 붙여넣기) — 사용자가 "우선 제목만"이라고 함.
+- 고르기 목록에 기본값 표시 ("1.7 (기본)" 등) — 도구 막대가 1440px에서도 두 줄이 될 수 있어 보류.
 - 여러 기기 동시 편집 시 나중 저장이 덮어씀 → 저장 시 충돌 경고.
+- 중고거래 사이트 추가(하드웨어: 퀘이사존 · 쿨엔조이 · 뽐뿌 장터, 약관 확인 필요) — 사용자가 "우선 세 곳만"이라고 함.
 - 글꼴 고르기, 목차 자동 생성, 문서 템플릿, 찾기·바꾸기, 정렬 단축키, 회원 탈퇴(KV 파일도 삭제), 이메일 인증.
-  (사용자가 "있으면 좋을 기능은 만들지 말라"고 한 적이 있음 → 먼저 묻고 시킨 것만)
 
 ## 12. 알아 둘 함정
 
@@ -234,6 +283,9 @@ PR #10까지 운영에 배포됨.
 - 이미지 응답 ETag = id → `If-None-Match` 맞으면 KV를 읽지 않고 304 (하루 읽기 한도 절약). 이미지 · 프로필은 바뀌면 새 id.
 - admin 계정의 기존 프로필 이미지는 예전 방식(data URL을 user.image에 직접 저장) — 다음에 바꿀 때 KV로 옮겨진다. 화면은 두 방식 모두 표시.
 - `_headers`의 no-cache 설정과 서비스 워커의 `cache: 'no-cache'` 덕분에 배포 후 새 화면이 바로 나온다. 이미 열린 탭은 새로 고침 한 번 필요할 수 있다.
-- CSP: `connect-src 'self'`, `img-src 'self' data: https:`. 외부 스크립트 없음.
+- CSP: `connect-src 'self'`, `img-src 'self' data: https:`. 외부 스크립트 없음. (빌드 후 인라인 스크립트가 없어져서 `script-src`의 `'unsafe-inline'`은 뺄 수 있다 — 아직 그대로, `_headers`와 `src/index.ts`의 `PAGE_SECURITY_HEADERS` 두 곳)
+- Cloudflare 정적 파일 응답에 `Vary: Origin`이 붙는다. `<script type="module" crossorigin>`은 Origin을 보내므로 서비스 워커의 `cache.match`에 **`ignoreVary: true`** 가 없으면 캐시에 있어도 못 찾아 오프라인에서 화면이 안 뜬다(이번에 build 미리보기에서 발견해 고침).
+- 빌드하면 `web/.wrangler/deploy/config.json`이 생기지만 `wrangler deploy`는 프로젝트 루트에서 `wrangler.jsonc`를 읽는다(서버는 wrangler가 예전처럼 묶고, 화면은 `dist/client`). `.wrangler/`는 Git 제외.
+- `npm install` 때 npm 11이 esbuild · workerd의 설치 스크립트를 막았다는 경고를 낸다(`npm install-scripts ls`). 지금은 없어도 잘 돈다. 허용 여부는 사용자 결정.
 - Workers 무료 플랜: 요청 본문 100MB, 메모리 128MB → 파일 보관함 25MB는 메모리에 받아서 KV에 넣는다.
 - 바인딩을 바꾸면 `npm run cf-typegen`으로 `worker-configuration.d.ts`를 다시 만든다 (선택 비밀값 타입은 `src/env.d.ts`).

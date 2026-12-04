@@ -1,7 +1,7 @@
 // ============================================================================
 //  Cloudflare Workers 배포 설정 (wrangler가 읽는 파일)
 // ============================================================================
-//  - 화면: knowledge-notes/ 폴더를 정적 파일로 배포 (요청 수 제한 없이 무료)
+//  - 화면: web/ 을 Vite로 빌드한 파일을 정적 파일로 배포 (요청 수 제한 없이 무료)
 //  - 서버: src/index.ts (Hono + Better Auth) 가 /api/* 요청을 처리
 //  - DB:   D1 데이터베이스 "notes-db" (Drizzle 마이그레이션: migrations/)
 //  - 파일:   KV "notes-blobs" (본문 이미지 · 프로필 이미지 · 파일 보관함)
@@ -31,8 +31,9 @@
   "compatibility_flags": ["nodejs_compat"],
 
   // 화면 파일. 요청 주소에 맞는 파일이 있으면 서버 코드를 거치지 않고 바로 내보낸다
+  //  Vite(@cloudflare/vite-plugin)가 빌드할 때 web/ 의 결과물로 채운다 (vite.config.js)
   "assets": {
-    "directory": "./knowledge-notes",
+    "directory": "./dist/client",
     "binding": "ASSETS"
   },
 

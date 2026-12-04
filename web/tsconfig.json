@@ -1,0 +1,21 @@
+// 화면 코드(web/src)용 TypeScript 설정. 서버(src/)는 루트의 tsconfig.json을 쓴다.
+//  - 새로 만드는 React 코드는 .tsx로 쓰고 타입을 검사한다 (npm run typecheck)
+//  - 기존 notes 코드(src/app/*.js)는 JavaScript 그대로 두고 검사하지 않는다 (allowJs만, checkJs 끔)
+//  - 실제 변환(빌드)은 Vite가 한다. 여기서는 검사만 (noEmit)
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "allowJs": true,
+    "checkJs": false,
+    "types": ["vite/client"]
+  },
+  "include": ["src"]
+}

@@ -8,24 +8,35 @@
     "node": ">=22"
   },
   "scripts": {
-    "dev": "wrangler dev --port 8787",
-    "typecheck": "tsc --noEmit",
-    "check": "npm run typecheck && wrangler deploy --dry-run --outdir .wrangler/dry-run",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite build && vite preview",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p web",
+    "check": "npm run typecheck && npm run build && wrangler deploy --dry-run --outdir .wrangler/dry-run",
     "cf-typegen": "wrangler types",
     "db:generate": "drizzle-kit generate",
     "db:migrate:local": "wrangler d1 migrations apply notes-db --local",
     "db:migrate:remote": "wrangler d1 migrations apply notes-db --remote",
-    "deploy": "npm run typecheck && wrangler d1 migrations apply notes-db --remote && wrangler deploy",
+    "deploy": "npm run typecheck && npm run build && wrangler d1 migrations apply notes-db --remote && wrangler deploy",
     "seed:local": "node scripts/seed-local.mjs"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "^1.72.0",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
     "drizzle-kit": "^0.31.11",
     "typescript": "^7.0.2",
+    "vite": "^8.4.1",
     "wrangler": "^4.170.0"
   },
   "dependencies": {
+    "@tanstack/react-query": "^5.108.4",
     "better-auth": "^1.7.29",
     "drizzle-orm": "^0.45.4",
-    "hono": "^4.13.23"
+    "hono": "^4.13.23",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router": "^8.5.3"
   }
 }
