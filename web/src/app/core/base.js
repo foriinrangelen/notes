@@ -39,6 +39,7 @@ export const state = { view: 'empty', q: '', selectedId: null, editing: false, i
 export const TEXT_COLORS = ['#1d1f23', '#6a7079', '#d0342c', '#e5700d', '#1f8a3b', '#0051c3', '#7b3fc4'];
 export const HIGHLIGHTS = ['transparent', '#fff3a0', '#d9f5d0', '#d6ebff', '#ffdbe7'];
 export const FONT_SIZES = [8, 9, 10, 10.5, 11, 12, 14, 16, 18, 20, 24, 28, 32, 36, 48];
+export const PT_MIN = 1, PT_MAX = 200; // 글자 크기 직접 입력 범위 (pt, editor/size-input.js)
 // pendingPt: core/store.js의 S.pendingPt 로 옮김 // 마지막으로 고른 글자 크기 (커서만 있을 때 이어서 입력하는 글자에 적용)
 
 // '16px', '12pt' → pt 숫자 (0.5 단위, 6~72pt). 그 밖의 값은 버린다

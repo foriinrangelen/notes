@@ -12,6 +12,7 @@ import { S } from '../core/store.js';
 import { GROUPS_KEY, KEY, ORDER_KEY } from '../core/base.js';
 import { canon, sanitizeHtml } from '../lib/sanitize.js';
 import { mdToHtml } from '../lib/markdown.js';
+import { DEFAULT_LH } from '../page/page-settings.js';
 
 /* ---------- Storage ---------- */
 export function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
@@ -32,7 +33,7 @@ export function sanitizeNote(x) {
     pinned: !!x.pinned,
     groupId: x.groupId ? String(x.groupId) : null,
     margin: ['normal', 'narrow', 'tight'].includes(x.margin) ? x.margin : 'normal', // A4 여백
-    lineHeight: Math.min(2, Math.max(1, Number(x.lineHeight) || 1.7)),               // 줄 간격
+    lineHeight: Math.min(3, Math.max(1, Number(x.lineHeight) || DEFAULT_LH)),               // 줄 간격
     header: oneLine(x.header),                                                        // 머리글 ('' = 없음)
     footer: x.footer === null || x.footer === undefined ? null : oneLine(x.footer),   // 바닥글 (null = 자동: 문서 제목, '' = 없음)
     pageNum: PAGE_NUMS.includes(x.pageNum) ? x.pageNum : 'total',                     // 쪽 번호 모양

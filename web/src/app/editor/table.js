@@ -11,6 +11,7 @@ import { $, HIGHLIGHTS, TEXT_COLORS, state } from '../core/base.js';
 import { afterEdit, exec, placeCaret, selClosest } from './edit-layout.js';
 import { histFlush, histGo } from './history.js';
 import { insertLink, sizeStep } from './font-size.js';
+import { pageStep } from './size-input.js';
 
 /* ---------- 표 편집 ----------
    행·열 추가(위/아래/왼쪽/오른쪽)·삭제, 열 너비 같게.
@@ -193,6 +194,8 @@ export function onFmt(cmd, btn) {
     case 'redo': histGo(1); break;
     case 'sizeUp': sizeStep(1); break;
     case 'sizeDown': sizeStep(-1); break;
+    case 'lhUp': case 'lhDown': pageStep('lh', cmd === 'lhUp' ? 1 : -1); break;
+    case 'marginUp': case 'marginDown': pageStep('margin', cmd === 'marginUp' ? 1 : -1); break;
     case 'link': insertLink(); break;
     case 'image': $('#imgFile').click(); break;
     case 'table': {

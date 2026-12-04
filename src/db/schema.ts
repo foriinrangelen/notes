@@ -117,7 +117,7 @@ export const note = sqliteTable('note', {
   sort: integer('sort').notNull().default(0),          // 목록 순서 (작을수록 위)
   // 쪽 설정 (문서마다 다름)
   margin: text('margin', { enum: ['normal', 'narrow', 'tight'] }).notNull().default('normal'), // A4 여백: 보통 20mm / 좁게 12.7mm / 아주 좁게 8mm
-  lineHeight: real('line_height').notNull().default(1.7), // 본문 줄 간격 (글자 크기의 배수, 1.0 ~ 2.0)
+  lineHeight: real('line_height').notNull().default(1.7), // 본문 줄 간격 (글자 크기의 배수, 1.0 ~ 3.0). 서버가 항상 값을 넣으므로 DB 기본값(1.7)은 쓰이지 않음 — 화면 기본값은 1.3
   // 머리글·바닥글 (문서마다 다름)
   header: text('header').notNull().default(''),        // 각 장 위쪽 가운데 글자 (비우면 없음)
   footer: text('footer'),                              // 각 장 아래쪽 왼쪽 글자. null=자동(문서 제목), ''=없음, 그 밖=직접 입력

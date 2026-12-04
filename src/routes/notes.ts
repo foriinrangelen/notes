@@ -63,10 +63,10 @@ const MARGINS = ['normal', 'narrow', 'tight'] as const; // A4 여백: 보통 / �
 type Margin = (typeof MARGINS)[number];
 const PAGE_NUMS = ['total', 'plain', 'dash', 'none'] as const; // 쪽 번호: "1 / 3", "1", "- 1 -", 없음
 type PageNum = (typeof PAGE_NUMS)[number];
-/** 줄 간격: 1.0 ~ 2.0 사이로 맞추고 소수 둘째 자리까지. 숫자가 아니면 기본값 1.7 */
+/** 줄 간격: 1.0 ~ 3.0 사이로 맞추고 소수 둘째 자리까지. 숫자가 아니면 기본값 1.3 (화면 page-settings.js DEFAULT_LH와 같게) */
 const clampLineHeight = (v: unknown) => {
   const n = Number(v);
-  return Number.isFinite(n) ? Math.round(Math.min(2, Math.max(1, n)) * 100) / 100 : 1.7;
+  return Number.isFinite(n) ? Math.round(Math.min(3, Math.max(1, n)) * 100) / 100 : 1.3;
 };
 /** 머리글·바닥글 글자: 한 줄, 100자까지 */
 const oneLine = (v: unknown) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, 100);

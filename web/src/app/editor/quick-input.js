@@ -13,6 +13,7 @@ import { afterEdit, selClosest } from './edit-layout.js';
 import { histFlush, histPush } from './history.js';
 import { placeTblBar } from './table-bar.js';
 import { currentPt } from './font-size.js';
+import { stepOff } from './editor.js';
 import { toast } from '../share/share-view.js';
 
 /* 빠른 제목: 문단 맨 앞에서 "# " "## " "### " → 제목 1 · 2 · 3 (h2 · h3 · h4, 문단 스타일 고르기와 같은 결과).
@@ -105,7 +106,10 @@ export function updateToolbarState() {
     try { on = document.queryCommandState(b.dataset.state); } catch (e) {}
     b.classList.toggle('on', on);
   });
-  const pt = currentPt();
+  const pt = currentPt(), inp = $('#sizeInp');
+  if (inp && document.activeElement !== inp) inp.value = pt ? String(pt) : ''; // 치는 중이면 건드리지 않는다
   $('#sizeSel').value = FONT_SIZES.includes(pt) ? String(pt) : '';
+  const cur = pt || 10.5; // 목록 끝이면 − / + 끄기 (sizeStep은 목록 안에서만 움직인다)
+  stepOff('sizeDown', cur <= FONT_SIZES[0]); stepOff('sizeUp', cur >= FONT_SIZES[FONT_SIZES.length - 1]);
   placeTblBar();
 }
