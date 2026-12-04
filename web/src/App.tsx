@@ -4,7 +4,7 @@
  *  주소              페이지
  *  ───────────────  ─────────────────────────────────────────────────────────
  *  /                notes (기존 코드가 그리는 화면을 NotesPage가 감싼다. React로 옮긴 부분은 notes-ui/)
- *  /market          중고거래 모아보기 (MarketPage, 키워드별 자동 수집 피드)
+ *  /market          중고거래 모아보기 (MarketPage, 키워드별 자동 수집 피드) — 지금 멈춤(features.ts MARKET_ON), 꺼져 있으면 / 로 보낸다
  *  /s/<토큰>         공유 링크로 연 읽기 전용 화면 (기존 코드가 따로 그린다, navbar 없음)
  *  그 밖             / 로 보낸다
  *
@@ -21,6 +21,7 @@ import NotesPage from './pages/NotesPage';
 import MarketPage from './pages/MarketPage';
 import NotesSlots from './notes-ui/NotesSlots';
 import { setCurrentPage } from './app/bridge.js';
+import { MARKET_ON } from './features';
 
 /** 페이지 이름 (기존 notes 코드에도 document.body.dataset.page 로 알려 준다) */
 export type PageName = 'notes' | 'market' | 'share';
@@ -28,7 +29,7 @@ export type PageName = 'notes' | 'market' | 'share';
 /** 주소 → 페이지 이름. 모르는 주소는 null (→ / 로 보낸다) */
 function pageOf(pathname: string): PageName | null {
   if (pathname === '/') return 'notes';
-  if (pathname === '/market' || pathname === '/market/') return 'market';
+  if (MARKET_ON && (pathname === '/market' || pathname === '/market/')) return 'market';
   if (pathname.startsWith('/s/')) return 'share';
   return null;
 }
@@ -72,7 +73,7 @@ function Layout() {
 
       <Routes>
         <Route path="/" element={null} /> {/* notes: 위의 Activity가 보여 준다 */}
-        <Route path="/market" element={<MarketPage />} />
+        {MARKET_ON && <Route path="/market" element={<MarketPage />} />}
         <Route path="/s/:token" element={null} /> {/* 공유 화면: 기존 코드(share/share-view.js)가 그린다 */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

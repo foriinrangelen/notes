@@ -7,20 +7,22 @@
  *  - 로그인 화면에서는 CSS(body.locked .topnav)로 숨긴다
  *  - 중고거래 옆 배지 "+N": 모든 키워드에서 마지막으로 본 뒤 새로 모인 글 수 (pages/market/queries.ts).
  *    1분마다 다시 불러오므로 notes 화면에 있어도 늘어난다. 로그인 전에는 부르지 않는다.
+ *  - 중고거래는 지금 멈춤 (features.ts MARKET_ON = false): 링크를 숨기고 배지도 부르지 않는다.
  * ========================================================================== */
 import { useEffect, useState } from 'react';
 import { Link, NavLink } from 'react-router';
 import { useMarketNewCount } from '../pages/market/queries';
+import { MARKET_ON } from '../features';
 
 /** navbar에 보이는 페이지 링크. 새 페이지를 만들면 여기에 추가한다 */
 const LINKS = [
   { to: '/', label: 'NOTES', end: true }, // end: '/'로 시작하는 모든 주소가 아니라 정확히 '/'일 때만 칠한다
   { to: '/market', label: '중고거래', end: false },
-];
+].filter((l) => MARKET_ON || l.to !== '/market'); // 중고거래 멈춤 중이면 링크 숨김
 
 export default function TopNav() {
   const loggedIn = !useBodyLocked();
-  const marketNew = useMarketNewCount(loggedIn);
+  const marketNew = useMarketNewCount(loggedIn && MARKET_ON); // 멈춤 중이면 불러오지 않는다
   const badges: Record<string, number> = { '/market': marketNew };
 
   return (
