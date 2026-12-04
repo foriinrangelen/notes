@@ -12,9 +12,8 @@
  *  #main 하나에 걸어서 data-act 값으로 나눈다 (이벤트 위임).
  * ========================================================================== */
 import { $, SIDE_KEY, main, state } from './base.js';
-import { sanitizeHtml } from '../lib/sanitize.js';
 import { acctMenuOpen, closeAcctMenu, openAcctMenu } from '../account/account.js';
-import { current, esc } from './helpers.js';
+import { current } from './helpers.js';
 import { fit } from '../page/paginate.js';
 import { render, renderSidebar } from '../view/render.js';
 import { newGroup, toggleGroup } from '../list/groups.js';
@@ -24,10 +23,10 @@ import { setPageView } from '../view/page-view.js';
 import { carDesk, carGo, carStep } from '../view/carousel.js';
 import { changePageSetting } from '../editor/editor.js';
 import { openPageSetup, setupEditorDom } from '../page/page-setup-dialog.js';
-import { afterEdit, schedulePreview } from '../editor/edit-layout.js';
+import { schedulePreview } from '../editor/edit-layout.js';
 import { histFlush, histGo, histLater, histPush } from '../editor/history.js';
 import { autoHeading } from '../editor/quick-input.js';
-import { insertImageFile } from '../editor/insert-image.js';
+import { pasteClipboard } from '../editor/paste.js';
 import { onFmt } from '../editor/table.js';
 import { cancelEdit, caretInSheet, goView, leaveEdit, newNote, saveEdit, select, startEdit } from '../notes/actions.js';
 import { removeNote } from '../notes/trash.js';
@@ -207,16 +206,8 @@ main.addEventListener('paste', (e) => {
     return;
   }
   if (!body || !body.contains(e.target)) return;
-  const cd = e.clipboardData;
   e.preventDefault();
-  const files = [...cd.files].filter((f) => f.type.startsWith('image/'));
-  if (files.length) { files.forEach(insertImageFile); return; }
-  const html = cd.getData('text/html'), text = cd.getData('text/plain');
-  histFlush();
-  if (html) document.execCommand('insertHTML', false, sanitizeHtml(html, false));
-  else if (/\n/.test(text)) document.execCommand('insertHTML', false, text.replace(/\r/g, '').split('\n').map((l) => `<p>${esc(l) || '<br>'}</p>`).join(''));
-  else document.execCommand('insertText', false, text);
-  afterEdit();
+  pasteClipboard(e.clipboardData); // 붙여넣는 자리의 서식에 맞춰 넣는다 (editor/paste.js)
 });
 // 화면 좌표의 글자 위치 (Chrome·Safari / Firefox)
 export function rangeAt(x, y) {
