@@ -189,7 +189,7 @@ $env:CI = "true"; npm run deploy   # 타입 검사 → vite build → 운영 D1 
 - `page/` measure.js, page-settings.js(여백 · 줄 간격 상수, import 없음), paginate.js(`paginate()` · `renderSheets()` · `fit()`), page-setup-dialog.js(머리글 · 바닥글 값 읽기 · 적용 + 편집 본문 준비), zoom.js(화면 확대/축소 배율 · Ctrl+휠)
 - `view/` render.js(목록), page-view.js(쪽 보기 방식), carousel.js, screens.js(`editToolbar()` · 빈 화면 · `renderHelp()` 사용법)
 - `list/` groups.js, menus.js(오른쪽 클릭), drag-order.js / `notes/` actions.js(`startEdit`/`endEdit` 등), trash.js, versions.js, print.js / `share/` share-link.js, share-view.js
-- `editor/` editor.js, toolbar.js(`FMTBAR` · `MARGIN_CONTROL` · `numCombo()`), size-input.js(글자 크기 · 줄 간격 직접 입력), edit-layout.js(점선 · `layoutSide()` · `pageStartEl()`), insert-now.js(F5), **history.js**(편집 기록), quick-input.js(빠른 제목 · 내어쓰기), table-bar.js, font-size.js, insert-image.js, table.js, image-resize.js
+- `editor/` paste.js(붙여넣기 → 그 줄 서식에 맞춤), editor.js, toolbar.js(`FMTBAR` · `MARGIN_CONTROL` · `numCombo()`), size-input.js(글자 크기 · 줄 간격 직접 입력), edit-layout.js(점선 · `layoutSide()` · `pageStartEl()`), insert-now.js(F5), **history.js**(편집 기록), quick-input.js(빠른 제목 · 내어쓰기), table-bar.js, font-size.js, insert-image.js, table.js, image-resize.js
 - 모듈 규칙: 여러 파일이 **값을 바꾸는** 변수는 `core/store.js`의 `S` 객체 속성이다(`S.notes`, `S.carIdx`, `S.currentUser`, `S.config` …). ES 모듈은 다른 파일의 `let`에 대입할 수 없어서. 읽기만 하는 값 · 함수는 그냥 export/import.
 - **불러오는 순간(최상위 코드에서) 다른 파일의 값을 쓰면** 그 값은 import가 없는 파일(base.js, icons.js, page-settings.js, store.js)에 둔다. 모듈끼리 서로 import하는 고리 때문에 아직 실행 안 된 파일의 `const`를 읽으면 "Cannot access 'X' before initialization"으로 화면 전체가 멈춘다(처음 나눌 때 `ICON`에서 겪음). 함수는 hoisting되어 괜찮다.
 - **React 감싸기 (2단계)**: `main.tsx`가 notes 코드(`app/index.js`)를 먼저 실행하고 React를 그린다. `App.tsx`가 `<Activity mode={notes면 visible, 아니면 hidden}><NotesPage/></Activity>`로 notes를 **항상 붙여 둔 채 숨기기만** 한다(편집 중 내용 · 편집 기록 · 커서 유지). `NotesPage`의 useEffect → `bridge.js` `showNotes(host)`(index.html의 `.app`을 host div로 appendChild, hidden 해제, resize 이벤트로 A4 크기 다시 맞춤), 정리 함수 → `hideNotes()`(이미지 선택 상자 · 색 고르기 · 오른쪽 클릭 메뉴 · 계정 메뉴 닫고 hidden). `.app`은 React가 만들지 않으므로 다시 만들어지지 않는다. 주소가 바뀔 때마다 `setCurrentPage()`가 `document.body.dataset.page`(notes | market | share)를 넣고, global-events.js가 notes가 아니면 notes 단축키(Enter, F5, ← → 등)를 쓰지 않는다. 공유 화면(/s/:token)은 React가 아무것도 그리지 않고 기존 코드(share-view.js)가 그린다.
@@ -207,6 +207,7 @@ $env:CI = "true"; npm run deploy   # 타입 검사 → vite build → 운영 D1 
   글머리·번호·체크리스트 버튼은 사용자 요청으로 **없앰** (그래서 `- `·`1. ` 자동 목록도 만들지 않음).
 - **표 막대** `#tblBar`: 커서가 표 안에 있으면 표 위에 뜬다 (`placeTblBar()`): **머리글 행 · 머리글 열** 켜고 끄기(`hdrState()`/`applyHeaders()`, 첫 행 · 첫 열 칸을 th로, 행·열을 넣고 지워도 유지), 위/아래 행, 왼쪽/오른쪽 열, 행·열 삭제, 열 너비 같게, 표 삭제. 열 경계를 끌어 너비 조절(`<colgroup>` %).
 - **머리글 · 바닥글 창** (`openPageSetup()`, 제목 "머리글 · 바닥글"): 머리글 · 바닥글(자동/직접/없음) · 쪽 번호 + 작은 A4 미리보기(React `PageSetupDialog.tsx`의 `PagePreview`, 여백 · 줄 간격은 막대에서 고른 값 `pageSetupInfo()`로 그림). 여백 · 줄 간격은 사용자 요청으로 창에서 뺌. 적용(버튼 · 입력 칸 Enter) = `applyPageSetup({header, footMode, footText, pageNum})` → `changePageSetting()` → `syncPageControls()`.
+- **붙여넣기 = 그 줄의 서식에 맞춤** (`editor/paste.js` `pasteClipboard()`, 2026-12-04 사용자 요청): 글만 있으면 text/plain을 `insertText`로 넣어 브라우저가 그 자리의 서식(글자 크기 · 색 · 굵게 span, 문단 정렬 · 내어쓰기)을 이어 쓰게 한다(여러 줄 = Enter를 친 것과 같음, 끝의 빈 줄은 버림). 표 · 이미지(`<table|img`)가 든 HTML은 내용을 잃지 않게 `sanitizeHtml` 후 글자 크기 · 글자색 · 형광펜만 지우고 넣는다. 이미지 파일은 예전처럼 이미지로. 예전에는 HTML을 정리만 해서 원래 서식(크기 · 색 · 제목)까지 들어왔다. 제목 칸(#edTitle)은 예전처럼 한 줄 글자만.
 - **F5 = 지금 시각 넣기** (`insertNow()`, 모양 `2026-12-02 15:15`): 편집 중일 때만 가로채서 커서 위치(본문 · 제목 · 창 입력 칸)에 넣는다. 편집 중이 아니거나 Ctrl+F5면 브라우저 새로 고침 그대로.
 - **빠른 제목** (`autoHeading()`): 일반 문단 맨 앞에서 `# `/`## `/`### ` → 제목 1·2·3(h2·h3·h4). 바로 다음 Backspace면 `undoAutoHeading()`이 글자로 되돌린다. 다른 마크다운 규칙(굵게 등)은 사용자가 "우선 제목만"이라고 해서 아직 없음.
 - **내어쓰기 = Shift+Tab** (`hangIndent()`, 한글과 같은 키): 커서의 가로 위치에 문단의 둘째 줄부터 맞춘다. `padding-left: Xmm; text-indent: -Xmm` 짝으로 저장(`setHang()`/`hangOf()`, sanitizer가 이 짝만 남김). 문단 맨 앞에서 누르면 해제. 문단 · 제목만 (목록은 기존 outdent, 표 · 코드 · 인용 제외). Enter로 다음 문단에 이어지고(한글과 같음), `# ` 빠른 제목으로 바꿔도 유지.
@@ -245,9 +246,11 @@ $env:CI = "true"; npm run deploy   # 타입 검사 → vite build → 운영 D1 
 | `feature/vite-split` 624ed99 (머지 전) | 프론트 1단계: Vite로 빌드 · 화면 코드를 모듈 48개로 나눔(동작 그대로) · 위쪽 navbar + `/market` 자리 · 서비스 워커가 빌드 파일 캐시 |
 | `feature/vite-split` (커밋 전) | 프론트 2단계: React 19 + React Router(App.tsx · TopNav · pages/), notes는 `<Activity>` + bridge.js로 감싸기, router.js 삭제, web/tsconfig.json, 프론트 파일마다 설명 주석, 오프라인 표시 버그 수정(보낼 변경이 없으면 연결 확인 후 지움), `/market` 모아보기 화면(키워드 탭 · 숨긴 글 · NEW · 자동 새로 고침 · 카드/목록 · 원문 링크, 새 글 기준 서버 저장, 가짜 API, 공식 로고), navbar NOTES · 중고거래 +N 배지, ④ 시작: 버전 기록 · 공유 링크 창 · 휴지통 화면 React로(notes-ui/, 알림판 react-slots.js), 써 보며 찾은 버그 수정(휴지통 화면에서 오른쪽 클릭 삭제 시 목록 안 바뀜 · 다른 페이지로 갈 때 창 닫기(hideNotes) · 버전 기록 미리보기가 창 크기를 안 따름 · 좁은 화면 .tb-title 한 글자씩 줄바꿈), 좁은 화면 막대 넘침 수정(⋯ 더보기 메뉴, container query 860px, 휴지통 막대 짧은 글자, 목록 화면 minmax(0, 1fr)), 화면 확대/축소(page/zoom.js, 오른쪽 아래 [− 100% +] · Ctrl+휠), ④ 계속: 파일 보관함 · 프로필 이미지 · 머리글/바닥글 창 · 화면 크기 버튼 · ⋯ 메뉴 React로(예전 HTML 창 #modal 삭제, 알림판 zoom · menu 자리), 계정 메뉴 · 로그인 화면 React로(알림판 auth 자리, #auth · #acctMenu 삭제) |
 
-| `feature/typed-sizes` (커밋 전) | 글자 크기 · 줄 간격을 키보드로 직접 입력 (Enter · Esc · ↑ ↓, ▾ 목록 유지), 줄 간격 범위 1.0~3.0, 여백 · 줄 간격 · 글자 크기 칸 새 디자인(알약 칸, 세 칸 모두 − / +), 새 note 줄 간격 기본값 1.7 → 1.3 |
+| PR #12 | 글자 크기 · 줄 간격을 키보드로 직접 입력 (Enter · Esc · ↑ ↓, ▾ 목록 유지), 줄 간격 범위 1.0~3.0, 여백 · 줄 간격 · 글자 크기 칸 새 디자인(알약 칸, 세 칸 모두 − / +), 새 note 줄 간격 기본값 1.7 → 1.3 |
 
-PR #11(feature/vite-split, 2026-12-04 배포)까지 운영에 배포됨.
+| `feature/paste-match-format` (커밋 전) | 붙여넣기가 붙여넣는 줄의 서식을 따름 (글만 있으면 글자만, 표 · 이미지는 구조만 남기고 크기 · 색 지움) |
+
+PR #12(2026-12-04 배포)까지 운영에 배포됨.
 프론트 전환 계획(사용자와 합의, 2026-12-04): ① Vite로 파일 나누기(완료) → ② React 19 + React Router 도입, notes 화면은 감싸서 `/`(완료, 커밋 전) → ③ `/market` 중고거래 검색 페이지(TanStack Query + 서버 `/api/market/*`, 사이트 약관 · robots.txt 먼저 확인) → ④ notes의 창 · 목록을 차례로 React로(시작함, ③ 서버는 사용자가 "우선 놔두라"고 해서 뒤로 미룸, 사이트는 당근 · 중고나라 · 번개장터 세 곳만). 편집기는 직접 만든 지금 코드를 유지(Tiptap · Lexical 쓰지 않음), CSS도 지금 그대로(Tailwind는 쓴다면 초기화 끄고 새 화면에만).
 
 ## 11. 남은 일 · 보류 목록 (사용자가 시키면, 2026-12-04 정리)
