@@ -1,5 +1,13 @@
-/* 아이콘 (SVG 문자열). 다른 파일을 import하지 않아서, 어느 파일이 불러오는 순간 써도 이미 준비되어 있다 */
-
+/* ============================================================================
+ *  아이콘 (SVG 글자)
+ * ============================================================================
+ *  svg(경로)  16px 선 아이콘 하나 만들기
+ *  ICON       막대 · 메뉴에서 쓰는 아이콘 모음 (ICON.back, ICON.print …)
+ *
+ *  이 파일은 다른 파일을 import하지 않는다.
+ *  toolbar.js처럼 불러오는 순간 ICON을 쓰는 파일이 있어서, 반드시 먼저 준비되어 있어야 한다.
+ * ========================================================================== */
+// 16px 선 아이콘 (p = <path> 등 안쪽 SVG)
 export function svg(p) { return `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`; }
 
 export const ICON = {

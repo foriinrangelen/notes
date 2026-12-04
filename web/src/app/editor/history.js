@@ -1,3 +1,15 @@
+/* ============================================================================
+ *  편집 기록 (실행 취소 · 다시 실행)
+ * ============================================================================
+ *  브라우저 기본 실행 취소 대신, 본문 HTML + 커서 위치를 직접 쌓는다 (최대 200단계).
+ *  histPush()   지금 본문을 한 단계로 남긴다
+ *  histLater()  글자 입력: 0.6초 쉬거나 2초가 지나면 한 단계
+ *  histFlush()  기다리던 입력을 먼저 한 단계로 (코드로 본문을 바꾸기 직전에 부른다)
+ *  histGo(-1/+1) 되돌리기 / 다시 실행 (Ctrl+Z, Ctrl+Y, 막대 버튼, 오른쪽 클릭 메뉴)
+ *  histReset()  편집을 시작할 때 비운다
+ *
+ *  새 기능이 코드로 본문 DOM을 바꾼다면: histFlush() → 바꾸기 → afterEdit() 순서로.
+ * ========================================================================== */
 import { S } from '../core/store.js';
 import { $ } from '../core/base.js';
 import { setupEditorDom } from '../page/page-setup-dialog.js';
@@ -12,18 +24,21 @@ import { hideImgSel } from './image-resize.js';
    글자 입력은 0.6초 쉬거나 2초가 지나거나 Enter를 치면 한 단계, 버튼 · 단축키로 바꾼 서식은 바로 한 단계 (afterEdit) */
 export const hist = { stack: [], i: -1, timer: 0, since: 0, restoring: false };
 const HIST_MAX = 200, HIST_CHARS = 30e6; // 단계 수 · 글자 수 한도 (넘으면 오래된 것부터 버림)
+// 본문에서 노드까지의 자식 번호 경로 (HTML을 다시 넣은 뒤 커서를 찾으려고)
 function nodePath(n) {
   const b = $('#edBody'), path = [];
   while (n && n !== b) { if (!n.parentNode) return null; path.unshift([...n.parentNode.childNodes].indexOf(n)); n = n.parentNode; }
   return n ? path : null;
 }
 const nodeAt = (path) => path.reduce((n, k) => (n ? n.childNodes[k] : null), $('#edBody'));
+// 지금 커서 · 선택 영역을 경로로 기억
 export function selSnap() {
   const b = $('#edBody'), s = getSelection();
   if (!b || !s.rangeCount || !b.contains(s.anchorNode) || !b.contains(s.focusNode)) return null;
   const a = nodePath(s.anchorNode), f = nodePath(s.focusNode);
   return a && f ? { a, ao: s.anchorOffset, f, fo: s.focusOffset } : null;
 }
+// 편집 기록 비우기 (편집 시작)
 export function histReset() {
   clearTimeout(hist.timer); hist.timer = 0;
   const b = $('#edBody');
@@ -43,12 +58,14 @@ export function histPush() { // 지금 본문을 한 단계로 남긴다 (바뀐
   hist.i = hist.stack.length - 1;
 }
 export function histFlush() { if (hist.timer) histPush(); } // 입력 중이던 글자를 먼저 한 단계로
+// 글자 입력 뒤 부른다: 0.6초 쉬거나 2초 지나면 한 단계
 export function histLater() {
   if (!hist.timer) hist.since = Date.now();
   clearTimeout(hist.timer);
   hist.timer = Date.now() - hist.since > 2000 ? 0 : setTimeout(histPush, 600);
   if (!hist.timer) histPush();
 }
+// 편집 기록 이동: -1 되돌리기, +1 다시 실행
 export function histGo(d) {
   const b = $('#edBody');
   if (!b) return;

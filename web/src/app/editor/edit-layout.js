@@ -1,3 +1,17 @@
+/* ============================================================================
+ *  편집 화면의 쪽 표시 · 커서 · 명령 실행
+ * ============================================================================
+ *  updatePreview()   본문을 재서 쪽 나눔을 계산하고 화면에 표시한다
+ *                      - 캐러셀 편집: layoutSide() → 장 시작 블록에 data-pgbreak, 뒤에 빈 A4 용지
+ *                      - 한 장으로 편집: 다음 장 시작 위치에 주황 점선 (#markers)
+ *  schedulePreview() 글자를 칠 때마다 부른다 → 잠시 뒤 updatePreview() (블록 수가 바뀌면 바로)
+ *  afterEdit()       코드로 본문을 바꾼 뒤 꼭 부른다: 정리 + 쪽 표시 + 막대 상태 + 편집 기록 한 단계
+ *  exec(cmd, val)    브라우저 서식 명령(document.execCommand) 실행 + afterEdit
+ *  selClosest / placeCaret / restoreRange  커서 근처 요소 찾기 · 커서 놓기 · 막대 누르기 전 선택 되살리기
+ *
+ *  주의: data-pgbreak는 화면 표시용이라 저장하지 않는다 (sanitizer가 버림).
+ *        Enter로 새 문단이 생기면 브라우저가 이 속성까지 복사하므로 바로 다시 계산한다 (CLAUDE.md 12장).
+ * ========================================================================== */
 import { S } from '../core/store.js';
 import { $, mobile, state } from '../core/base.js';
 import { updateStatus } from '../account/account.js';
@@ -71,6 +85,7 @@ function pageStartEl(start, kids, off) {
 }
 let sideKids = -1; // 캐러셀 편집에서 장 나눔을 마지막으로 계산했을 때의 블록 수 (목록 항목 · 표 행 포함)
 const blockCount = (b) => b.children.length + b.getElementsByTagName('li').length + b.getElementsByTagName('tr').length;
+// 쪽 표시를 잠시 뒤 다시 계산하도록 예약
 export function schedulePreview() {
   clearTimeout(S.previewTimer);
   // 캐러셀 편집: 블록 수가 바뀌면(Enter · 문단 합치기 · 붙여넣기 · 표 넣기) 바로 다시 계산한다.
@@ -79,6 +94,7 @@ export function schedulePreview() {
   if (state.editing && b && $('#editWrap.side') && blockCount(b) !== sideKids) { updatePreview(); return; }
   S.previewTimer = setTimeout(() => { if (state.editing) updatePreview(); }, 200);
 }
+// 커서에서 가장 가까운 sel(선택자) 요소 (편집 본문 안에서만)
 export function selClosest(sel) {
   const b = $('#edBody');
   const s = getSelection();
@@ -88,12 +104,14 @@ export function selClosest(sel) {
   const el = n && n.closest ? n.closest(sel) : null;
   return el && b.contains(el) ? el : null;
 }
+// el의 맨 앞(atStart) 또는 맨 뒤에 커서 놓기
 export function placeCaret(el, atStart) {
   const r = document.createRange();
   r.selectNodeContents(el);
   r.collapse(atStart);
   const s = getSelection(); s.removeAllRanges(); s.addRange(r);
 }
+// 막대 버튼을 누르기 전의 선택 영역 되살리기
 export function restoreRange() {
   const b = $('#edBody');
   b.focus({ preventScroll: true });
@@ -103,7 +121,9 @@ export function restoreRange() {
     placeCaret(b.lastElementChild || b, false);
   }
 }
+// 코드로 본문을 바꾼 뒤 부른다: 정리 + 쪽 표시 + 막대 상태 + 편집 기록
 export function afterEdit() { setupEditorDom(); schedulePreview(); updateToolbarState(); histPush(); }
+// 브라우저 서식 명령 실행 (styleWithCSS 켬) + afterEdit
 export function exec(cmd, val = null) {
   histFlush();
   restoreRange();

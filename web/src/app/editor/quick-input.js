@@ -1,3 +1,12 @@
+/* ============================================================================
+ *  빠른 입력: "# " 빠른 제목 · Shift+Tab 내어쓰기 · 막대 상태
+ * ============================================================================
+ *  autoHeading(e)      문단 맨 앞에서 "# " "## " "### " → 제목 1 · 2 · 3
+ *  undoAutoHeading()   바로 다음 Backspace면 제목을 다시 "# " 글자로
+ *  hangIndent()        커서의 가로 위치에 문단의 둘째 줄부터 맞춘다 (한글의 Shift+Tab)
+ *  updateToolbarState() 커서 위치 서식에 맞춰 막대 버튼의 눌림 · 글자 크기 표시를 바꾼다
+ *  다른 마크다운식 입력(**굵게** 등)은 사용자가 "우선 제목만"이라고 해서 아직 없다.
+ * ========================================================================== */
 import { $, FONT_SIZES } from '../core/base.js';
 import { hangOf, setHang } from '../lib/sanitize.js';
 import { afterEdit, selClosest } from './edit-layout.js';
@@ -9,6 +18,7 @@ import { toast } from '../share/share-view.js';
 /* 빠른 제목: 문단 맨 앞에서 "# " "## " "### " → 제목 1 · 2 · 3 (h2 · h3 · h4, 문단 스타일 고르기와 같은 결과).
    바로 다음 Backspace면 "# " 글자로 되돌린다. 일반 문단에서만 (표 · 인용 · 코드 블록 · 목록 안은 그대로) */
 let autoHead = null, skipAuto = false; // autoHead: { el: 바꾼 제목, mark: "# " }
+// 입력 직후(input 이벤트): 문단 맨 앞 "# " 등을 제목으로 바꾼다
 export function autoHeading(e) {
   autoHead = null;
   if (skipAuto || e.inputType !== 'insertText' || e.isComposing || !/[ \u00a0]$/.test(e.data || '')) return; // \uc2a4\ud398\uc774\uc2a4\ub85c \ub05d\ub098\ub294 \uc785\ub825 (\ud55c \ubc88\uc5d0 "# "\uac00 \ub4e4\uc5b4\uc640\ub3c4)
@@ -32,6 +42,7 @@ export function autoHeading(e) {
   if (h) autoHead = { el: h, mark: m[1] + ' ' };
   afterEdit();
 }
+// 방금 바꾼 제목을 "# " 글자로 되돌린다. 되돌렸으면 true
 export function undoAutoHeading() {
   const a = autoHead;
   autoHead = null;
@@ -86,6 +97,7 @@ export function hangIndent() {
   afterEdit();
 }
 
+// 커서 위치 서식에 맞춰 막대 버튼 눌림 · 글자 크기 표시 갱신
 export function updateToolbarState() {
   if (!$('#fmtbar')) return;
   document.querySelectorAll('[data-state]').forEach((b) => {

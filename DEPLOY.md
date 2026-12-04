@@ -35,7 +35,7 @@
 | `migrations/` | `drizzle-kit generate`로 만든 SQL. wrangler가 D1에 순서대로 한 번씩 적용 |
 | `worker-configuration.d.ts` | `npm run cf-typegen`으로 만드는 env 타입 (wrangler.jsonc를 바꾸면 다시 생성) |
 | `.dev.vars` | 로컬 전용 비밀값 (Git에 올리지 않음) |
-| `web/` | 화면 원본 (Vite). `index.html`, `src/`(JS · CSS), `public/`(`_headers` 보안 헤더, `sw.js` 오프라인용 서비스 워커) |
+| `web/` | 화면 원본 (Vite + React). `index.html`, `src/`(React `main.tsx` · `App.tsx` · `pages/`, notes 코드 `app/`, CSS `styles/`), `public/`(`_headers` 보안 헤더, `sw.js` 오프라인용 서비스 워커), `tsconfig.json`(React 타입 검사) |
 | `vite.config.js` | 화면 빌드 · 개발 서버 설정 (`@cloudflare/vite-plugin`으로 Worker도 함께 띄움) |
 | `.dev.vars.example` | `.dev.vars` 예시 (저장소에 올라가는 건 이쪽) |
 | `.github/workflows/ci.yml` | PR·브랜치 push 때 검사 (타입·배포 점검·마이그레이션 누락) |
@@ -237,4 +237,4 @@ DB 전체(계정·메모 포함)를 SQL로 받습니다. 개인정보가 들어 
 - **이메일 인증**: 메일 발송은 연결되어 있으므로 Better Auth `emailVerification` 설정만 추가하면 됨
 - **회원 탈퇴**: Better Auth `user.deleteUser` 설정 + 화면 (KV의 이미지·파일도 함께 지우기)
 - **동시 편집 충돌 처리**: 두 기기에서 같은 메모를 동시에 고치면 나중에 저장한 쪽이 남음
-- **React 전환**: 화면만 바꾸고 `/api/*`는 그대로 사용. 로그인은 `better-auth/react`의 `createAuthClient`(+ `usernameClient` 플러그인)로 같은 주소를 부르면 됨. 빌드 결과 폴더를 `wrangler.jsonc`의 `assets.directory`로 지정
+- **React로 더 옮기기**: 바깥 틀(navbar · 페이지 이동)은 React로 바뀌었다. notes 안쪽(창 · 목록)을 옮길 때도 `/api/*`는 그대로 사용. 로그인을 React로 옮긴다면 `better-auth/react`의 `createAuthClient`(+ `usernameClient` 플러그인)로 같은 주소를 부르면 됨

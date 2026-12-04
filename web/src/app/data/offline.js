@@ -1,3 +1,14 @@
+/* ============================================================================
+ *  오프라인 저장본 (IndexedDB)
+ * ============================================================================
+ *  인터넷이 없어도 notes를 보고 편집할 수 있게, 계정별로 이 기기에 저장해 둔다.
+ *    DB 이름 knotes / 저장소 kv / 키 "u:<사용자 id>"
+ *  saveLocalSoon()  바뀔 때마다 0.5초 뒤 저장
+ *  bootOffline()    서버에 연결이 안 될 때, 마지막 사용자의 저장본으로 앱을 연다
+ *  mergeOffline()   다시 연결되면 오프라인 중 바꾼 것을 서버 데이터와 합친다
+ *  clearLocalCopy() 로그아웃할 때 지운다
+ *  화면 파일(HTML · JS · CSS) 캐시는 여기가 아니라 서비스 워커(public/sw.js)가 맡는다.
+ * ========================================================================== */
 import { S } from '../core/store.js';
 import { state } from '../core/base.js';
 import { fixGroupRefs, sanitizeGroup, sanitizeNote } from './storage.js';
@@ -13,6 +24,7 @@ import { enterApp, resetSync, showAuth } from '../account/login.js';
    - 로그아웃하면 지운다 */
 const LAST_USER_ID_KEY = 'knotes.lastUserId';
 let idbPromise = null;
+// IndexedDB 열기 (한 번만 열고 다시 씀)
 function idb() {
   if (!idbPromise) idbPromise = new Promise((res, rej) => {
     if (!window.indexedDB) { rej(new Error('IndexedDB 없음')); return; }
@@ -23,6 +35,7 @@ function idb() {
   });
   return idbPromise;
 }
+// kv 저장소에서 읽기/쓰기 하나 실행
 async function idbRun(mode, fn) {
   const db = await idb();
   return new Promise((res, rej) => {
@@ -37,11 +50,13 @@ const idbSet = (k, v) => idbRun('readwrite', (s) => s.put(v, k)).catch(() => {})
 const idbDel = (k) => idbRun('readwrite', (s) => s.delete(k)).catch(() => {});
 
 let localTimer = null;
+// 0.5초 뒤 이 기기에 저장 (여러 번 불러도 한 번만)
 export function saveLocalSoon() {
   if (!S.currentUser) return;
   clearTimeout(localTimer);
   localTimer = setTimeout(saveLocal, 500);
 }
+// 지금 notes · 휴지통 · 그룹을 이 기기에 저장
 function saveLocal() {
   clearTimeout(localTimer); localTimer = null;
   if (!S.currentUser) return;
@@ -53,6 +68,7 @@ function saveLocal() {
   try { localStorage.setItem(LAST_USER_ID_KEY, S.currentUser.id); } catch (e) {}
   return idbSet('u:' + S.currentUser.id, snap);
 }
+// 이 기기의 저장본 지우기 (로그아웃)
 export async function clearLocalCopy(userId) {
   clearTimeout(localTimer); localTimer = null;
   if (userId) await idbDel('u:' + userId);

@@ -1,3 +1,12 @@
+/* ============================================================================
+ *  왼쪽 목록의 그룹
+ * ============================================================================
+ *  newGroup / renameGroup / deleteGroup  만들기 · 이름 바꾸기 · 지우기(안의 notes는 그룹 없음으로)
+ *  moveGroup(id, ±1)  위 / 아래로
+ *  toggleGroup(id)    접기 / 펼치기
+ *  moveNoteToGroup    note를 그룹으로 옮기기
+ *  바꾼 뒤에는 persist()로 서버에 저장하고 render…()로 다시 그린다.
+ * ========================================================================== */
 import { S } from '../core/store.js';
 import { state } from '../core/base.js';
 import { uid } from '../data/storage.js';
@@ -14,6 +23,7 @@ export async function newGroup() {
   persist(); renderSidebar();
   return g.id;
 }
+// 그룹 이름 바꾸기
 export async function renameGroup(id) {
   const g = S.groups.find((x) => x.id === id);
   if (!g) return;
@@ -22,6 +32,7 @@ export async function renameGroup(id) {
   g.name = name.trim() || g.name;
   persist(); renderSidebar();
 }
+// 그룹 지우기 (안의 notes는 그룹 없음으로 옮긴다)
 export async function deleteGroup(id) {
   const g = S.groups.find((x) => x.id === id);
   if (!g) return;
@@ -33,18 +44,21 @@ export async function deleteGroup(id) {
   persist(); renderSidebar();
   toast('그룹을 삭제했습니다.');
 }
+// 그룹을 위(-1) / 아래(+1)로
 export function moveGroup(id, dir) {
   const i = S.groups.findIndex((x) => x.id === id), j = i + dir;
   if (i < 0 || j < 0 || j >= S.groups.length) return;
   [S.groups[i], S.groups[j]] = [S.groups[j], S.groups[i]];
   persist(); renderSidebar();
 }
+// 그룹 접기 / 펼치기 (검색 중에는 안 함)
 export function toggleGroup(id) {
   const g = S.groups.find((x) => x.id === id);
   if (!g || state.q) return;
   g.collapsed = !g.collapsed;
   persist(); renderSidebar();
 }
+// note가 든 그룹이 접혀 있으면 펼친다
 export function expandGroupOf(n) {
   const g = n && n.groupId && S.groups.find((x) => x.id === n.groupId);
   if (g && g.collapsed) { g.collapsed = false; persist(); }

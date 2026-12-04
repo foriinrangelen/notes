@@ -1,3 +1,10 @@
+/* ============================================================================
+ *  화면 그리기 입구 + 왼쪽 목록
+ * ============================================================================
+ *  render()         왼쪽 목록 + 오른쪽 화면을 모두 다시 그린다
+ *  renderSidebar()  목록: [고정됨] → 그룹들(접기/펼치기) → 그룹 없는 notes. 검색어가 있으면 거른다
+ *  visible()        지금 목록에 보이는 notes
+ * ========================================================================== */
 import { S } from '../core/store.js';
 import { $, state } from '../core/base.js';
 import { ICON } from '../ui/icons.js';
@@ -17,6 +24,7 @@ export function visible() {
   return [...list.filter((n) => n.pinned), ...list.filter((n) => !n.pinned)];
 }
 
+// 왼쪽 목록 + 오른쪽 화면 모두 다시 그리기
 export function render() { renderSidebar(); renderMain(); }
 
 // 목록 구성: [고정됨] → 그룹들(접기/펼치기) → [note](그룹 없음). 각 구역 안의 순서는 notes 배열 순서

@@ -1,7 +1,14 @@
+/* ============================================================================
+ *  마크다운 → HTML (예전 데이터 · 가져오기용)
+ * ============================================================================
+ *  편집기는 서식 편집 하나뿐이지만, 예전에 마크다운으로 쓴 note(body 칸)나
+ *  마크다운 백업을 불러올 때 HTML로 바꾸는 데 쓴다 (data/storage.js sanitizeNote).
+ * ========================================================================== */
 /* ---------- 마크다운 → HTML ----------
    기본 마크다운 + 표(GFM) + 체크리스트 + 취소선 + \newpage(쪽 나눔).
    색·밑줄·정렬처럼 마크다운에 없는 서식은 HTML 태그를 그대로 쓸 수 있고, 결과는 항상 sanitizeHtml을 거친다. */
 const escMd = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// 한 줄 안의 마크다운(굵게 · 기울임 · 코드 · 링크 …) → HTML
 function mdInline(s) {
   const ph = [];
   const hold = (html) => { ph.push(html); return '\u0000' + (ph.length - 1) + '\u0000'; };
@@ -14,6 +21,7 @@ function mdInline(s) {
        .replace(/~~([^~]+)~~/g, '<s>$1</s>');
   return s.replace(/\u0000(\d+)\u0000/g, (m, k) => ph[k]);
 }
+// 목록 줄들 → 들여쓰기에 맞춘 <ul>/<ol> (체크리스트 포함)
 function mdList(items) {
   let i = 0;
   const rec = (base) => {
@@ -40,6 +48,7 @@ function mdList(items) {
   };
   return rec(items[0].ind);
 }
+// 마크다운 글 → HTML
 export function mdToHtml(src) {
   const lines = String(src).replace(/\r/g, '').split('\n');
   const out = [];

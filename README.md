@@ -21,20 +21,23 @@ A4 용지 단위로 정리하고, 화면에 보이는 그대로 출력하는 메
 | 파일 | Cloudflare Workers KV (본문 이미지, 프로필 이미지, 파일 보관함 — 무료 플랜, 결제 수단 불필요) |
 | 메일 | [Resend](https://resend.com) (비밀번호 재설정) |
 | 예약 작업 | Cron Trigger (매일 정리) |
-| 화면 | Vite + 순수 JavaScript 모듈 (`web/`, 프레임워크 없음 — 다음 단계에서 React로 전환 예정) |
+| 화면 | Vite + React 19 + React Router (바깥 틀 · 새 페이지). notes 화면(편집기 · 목록 · 창)은 기존 순수 JavaScript 모듈을 React가 감싸서 그대로 쓴다 (`web/`) |
 
 ## 폴더 구조
 
 ```
 notes/
 ├─ web/                      화면 (Vite가 빌드해서 dist/client로)
-│  ├─ index.html             화면 뼈대 (HTML) + 위쪽 navbar
-│  ├─ src/main.js            시작점: app/ 의 모듈을 차례로 불러온다
-│  ├─ src/router.js          페이지 이동 (/ = notes, /market = 중고거래)
-│  ├─ src/app/               notes 앱 (편집기 · 쪽 나눔 · 목록 · 창 …, 기능별 파일)
+│  ├─ index.html             화면 뼈대 (HTML): #root(React) + notes 화면(.app)
+│  ├─ src/main.tsx           시작점: notes 코드(app/index.js) 실행 → React 그리기
+│  ├─ src/App.tsx            navbar + 주소별 페이지 (/ = notes, /market = 중고거래)
+│  ├─ src/components/        React 공용 부품 (TopNav)
+│  ├─ src/pages/             React 페이지 (NotesPage = notes 화면 감싸기, MarketPage)
+│  ├─ src/app/               notes 앱 (편집기 · 쪽 나눔 · 목록 · 창 …, 기능별 파일. 파일마다 맨 위에 설명)
+│  ├─ src/app/bridge.js      React ↔ notes 코드 연결 (보이기 · 숨기기 · 지금 페이지 알리기)
 │  ├─ src/styles/            CSS (base · layout · sheet · nav · responsive · print)
 │  └─ public/                sw.js(서비스 워커), _headers(보안 헤더) — 이름 그대로 복사됨
-├─ vite.config.js            빌드 · 개발 서버 설정
+├─ vite.config.js            빌드 · 개발 서버 설정 (React 플러그인 + Cloudflare 플러그인)
 ├─ src/                      서버 (Cloudflare Worker)
 │  ├─ index.ts               진입점: 라우팅, CSRF 방지, 로그인 확인
 │  ├─ auth/index.ts          Better Auth 설정

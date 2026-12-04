@@ -1,3 +1,10 @@
+/* ============================================================================
+ *  왼쪽 목록에서 끌어서 순서 바꾸기 · 그룹으로 옮기기
+ * ============================================================================
+ *  dragStart → dragMove → dragEnd (pointer 이벤트, core/events.js가 연결)
+ *  마우스는 줄 어디든, 터치는 손잡이(.drag-handle)를 잡아야 끈다.
+ *  5px 이상 움직여야 끌기로 본다. 끌기가 끝난 직후의 click은 무시한다(suppressClick).
+ * ========================================================================== */
 import { S } from '../core/store.js';
 import { $ } from '../core/base.js';
 import { persist } from '../data/sync.js';
@@ -6,12 +13,14 @@ import { moveNoteToGroup } from './groups.js';
 
 /* 드래그로 순서 바꾸기 (마우스는 줄 어디서나, 터치는 손잡이에서 시작) */
 export let drag = null, suppressClick = false;
+// note 줄을 누름: 끌기 준비 (아직 움직이지 않음)
 export function dragStart(e) {
   const row = e.target.closest('.note-item[data-id]');
   if (!row || e.button !== 0 || e.target.closest('.pin-btn')) return;
   if (e.pointerType !== 'mouse' && !e.target.closest('.drag-handle')) return;
   drag = { row, id: row.dataset.id, startY: e.clientY, started: false };
 }
+// 움직임: 5px 넘으면 끌기 시작, 놓을 자리 표시 · 목록 끝에서 자동 스크롤
 export function dragMove(e) {
   if (!drag) return;
   if (!drag.started) {
@@ -55,6 +64,7 @@ export function dragMove(e) {
   if (best.head) { best.head.classList.add('drop-into'); drag.ph.remove(); drag.into = best.head.dataset.ghead; }
   else if (drag.ph.parentElement !== best.c || drag.ph.nextElementSibling !== best.before) best.c.insertBefore(drag.ph, best.before);
 }
+// 놓음: 순서 · 그룹을 바꾸고 저장
 export function dragEnd() {
   if (!drag) return;
   const d = drag; drag = null;

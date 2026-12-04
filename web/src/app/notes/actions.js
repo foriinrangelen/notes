@@ -1,3 +1,15 @@
+/* ============================================================================
+ *  note 고르기 · 새로 만들기 · 편집 시작/끝/저장/취소
+ * ============================================================================
+ *  select(id)    note 보기
+ *  newNote()     새 note (빈 문서로 바로 편집)
+ *  startEdit()   편집 시작: 보던 장 맨 앞에 커서 (캐러셀은 S.carIdx, 아래로 보기는 화면 위쪽 1/3의 장)
+ *  saveEdit()    저장 → 버전 기록 · 서버 동기화
+ *  cancelEdit()  취소 (바뀐 게 있으면 버릴지 묻는다)
+ *  leaveEdit()   다른 곳으로 가기 전에 부른다: 바뀐 게 있으면 묻고, 떠나도 되면 true
+ *  endEdit()     편집 상태를 끝내고 마지막으로 보던 장을 기억한다 (돌아오면 그 장)
+ *  dirty()       저장 안 한 변경이 있는지
+ * ========================================================================== */
 import { S } from '../core/store.js';
 import { $, state } from '../core/base.js';
 import { canon, isEmptyHtml } from '../lib/sanitize.js';
@@ -34,6 +46,7 @@ export async function leaveEdit() {
   endEdit();
   return true;
 }
+// 편집 상태 끝내기 + 돌아갈 장 기억 (저장 · 취소 뒤 공통)
 export function endEdit() {
   if (pageView === 'down' && editorOpen() && current()) S.downReturn = { id: current().id, page: editPageNow() };
   else if (editorOpen() && !$('#editWrap.side')) S.carIdx = editPageNow(); // 한 장으로 편집 → 캐러셀 보기: 편집하며 보던 장으로
@@ -41,10 +54,12 @@ export function endEdit() {
   clearTimeout(hist.timer); hist.timer = 0; hist.stack = []; hist.i = -1;
   $('#pop').hidden = true;
 }
+// 편집 상태 시작 (편집 중인 값을 state.edit에 복사)
 function beginEdit(n) {
   Object.assign(state, { editing: true, edit: { title: n.title, html: n.html, margin: n.margin, lineHeight: n.lineHeight, ...pageMeta(n) } });
 }
 
+// note 보기 (편집 중이면 먼저 떠나도 되는지 묻는다)
 export async function select(id) {
   if (state.view === 'note' && id === state.selectedId && !state.editing) { document.body.classList.add('show-detail'); fit(); return; }
   if (!(await leaveEdit())) return;
@@ -82,6 +97,7 @@ export async function newNote(groupId = null) {
   if ($('#edTitle')) $('#edTitle').focus(); else focusEditor();
 }
 
+// 지금 note 편집 시작 (보던 장에서)
 export function startEdit() {
   const page = pageView === 'side' && $('#sheets.side') ? S.carIdx : downPageNow(); // 캐러셀 · 아래로 보기에서 보던 장에서 편집을 시작한다
   if (pageView === 'down') S.carIdx = page; // 아래로 보기 → 캐러셀 편집: 그 장을 가운데에 펼쳐야 커서를 둘 수 있다 (화면 밖 장은 커서 자리를 못 찾음)
@@ -188,4 +204,5 @@ export function saveEdit(stay = false) {
   toast('저장했습니다.');
 }
 
+// 편집 취소
 export async function cancelEdit() { if (await leaveEdit()) render(); }

@@ -1,3 +1,15 @@
+/* ============================================================================
+ *  오른쪽 화면(#main) 그리기
+ * ============================================================================
+ *  renderMain()  state.view에 따라 그린다:
+ *                  empty  빈 화면 (note 없음)
+ *                  help   사용법 (renderHelp — 기능을 바꾸면 이 표도 같이 고친다)
+ *                  trash  휴지통 (notes/trash.js)
+ *                  note   보기 화면(A4 용지들) 또는 편집 화면(editToolbar + FMTBAR + 편집 용지)
+ *  editToolbar() 편집 화면 위쪽 막대: 뒤로, 쪽수, 저장 상태, [캐러셀 | 한 장으로], 취소, 저장, 출력
+ *
+ *  화면을 바꿀 때마다 #main.innerHTML을 통째로 다시 쓴다. 이벤트는 core/events.js가 #main 하나에 걸어 둠.
+ * ========================================================================== */
 import { S } from '../core/store.js';
 import { $, state } from '../core/base.js';
 import { ICON } from '../ui/icons.js';
@@ -14,9 +26,12 @@ import { updatePreview } from '../editor/edit-layout.js';
 import { histReset } from '../editor/history.js';
 import { renderTrash } from '../notes/trash.js';
 import { hideImgSel } from '../editor/image-resize.js';
+import { getMainSlot, setMainSlot } from '../ui/react-slots.js';
+import { zoomCtl } from '../page/zoom.js';
 
 const printBtn = (primary) => `<button class="btn${primary ? ' primary' : ''}" data-act="print" title="출력 (Ctrl+P)">${ICON.print}<span class="btn-label">출력</span></button>`;
 
+// 편집 화면 위쪽 막대 HTML
 function editToolbar() {
   return `
       <div class="toolbar editing">${backBtn}
@@ -37,6 +52,7 @@ function renderEmpty() {
       <div class="empty blank-state"><p>note를 고르거나 <strong>+</strong>로 새 note를 만드세요.</p></div>`;
 }
 
+// 사용법 화면 (기능을 바꾸면 이 표도 고친다)
 function renderHelp() {
   const sec = (id, title) => `<h2 id="h-${id}">${title}</h2>`;
   $('#main').innerHTML = `
@@ -67,7 +83,7 @@ function renderHelp() {
           <tr><th>오른쪽 클릭</th><td>note를 오른쪽 클릭하면 고정, 그룹으로 이동, 삭제 메뉴가 열립니다.</td></tr>
           <tr><th>너비 조절</th><td>왼쪽 목록의 오른쪽 경계를 끌어서 넓히거나 좁힙니다. 두 번 누르면 원래 너비로 돌아갑니다.</td></tr>
           <tr><th>왼쪽 아래</th><td><strong>휴지통</strong>과 계정 칸. 계정 칸을 누르면 이름 변경, 프로필 이미지, 비밀번호 변경, 백업 파일 받기/복원, 테마 전환, 사용법, 로그아웃 메뉴가 열립니다.</td></tr>
-          <tr><th>위쪽 도구 막대</th><td>쪽수, 저장 상태, 편집 · 기록 · 공유 · 삭제 · PDF · 출력 버튼</td></tr>
+          <tr><th>위쪽 도구 막대</th><td>쪽수, 저장 상태, 편집 · 기록 · 공유 · 삭제 · PDF · 출력 버튼. 화면이 좁으면 기록 · 공유 · PDF · 삭제는 <strong>⋯</strong> 버튼 안에 있습니다.</td></tr>
         </tbody></table>
 
         ${sec('edit', '편집 방식')}
@@ -87,6 +103,7 @@ function renderHelp() {
           <tr><th>이미지</th><td>이미지를 누르면 모서리 손잡이가 나옵니다. 끌어서 크기를 바꾸고, 막대에서 25% · 50% · 75% · 100%를 고르거나 지웁니다.</td></tr>
           <tr><th>표 편집</th><td>커서를 표 안에 두면 표 바로 위에 <strong>표 막대</strong>가 뜹니다. <strong>머리글 행 · 머리글 열</strong>(첫 행 · 첫 열을 굵게 · 회색 바탕으로, 둘 다 켤 수 있음), 위/아래에 행, 왼쪽/오른쪽에 열 넣기, 행 · 열 삭제, 열 너비 같게, 표 삭제를 합니다. 열 경계를 끌면 <strong>열 너비</strong>를 바꿀 수 있습니다.</td></tr>
           <tr><th>쪽 보기</th><td>위쪽 막대의 두 칸 버튼으로 고릅니다(이 기기에 기억). 보기와 편집은 같은 방식을 따릅니다: 캐러셀로 보면 캐러셀로 편집하고, 아래로 보면 한 장으로 편집합니다. 어느 화면에서 바꿔도 둘 다 바뀝니다. <strong>보기 화면 [캐러셀 | 아래로]</strong>: 캐러셀(기본)은 지금 장을 주황 테두리로 가운데에 두고 앞 · 뒤 장을 양옆에 흐리게 보여 줍니다. 양옆 화살표, 아래쪽 점, 흐린 옆 장 누르기, 트랙패드 · 터치로 옆으로 밀기, <kbd>←</kbd> <kbd>→</kbd>로 넘기고, 위쪽에 "2 / 4쪽"처럼 지금 장이 나옵니다. 아래로는 장을 아래로 이어 놓습니다. <strong>편집 화면 [캐러셀 | 한 장으로]</strong>: 캐러셀(기본)은 글이 한 장을 넘으면 오른쪽 장으로 이어지고 커서가 있는 장이 가운데로 옵니다. 한 장으로는 예전처럼 긴 용지 한 장에 이어 쓰고, 다음 장이 시작되는 곳을 주황색 점선으로 보여 줍니다(휴대폰은 항상 한 장으로).</td></tr>
+          <tr><th>화면 크기</th><td>오른쪽 아래 <strong>[− 100% +]</strong>로 용지를 크게 · 작게 봅니다(50~200%, 이 기기에 기억). 가운데 숫자를 누르면 화면에 맞춤으로 돌아가고, 용지 위에서 <kbd>Ctrl</kbd>+마우스 휠 · 트랙패드 오므리기/벌리기로도 바꿉니다. 보이는 크기만 바뀌고 쪽 나눔 · 출력 · PDF는 그대로입니다. 캐러셀은 용지가 화면 폭보다 커지지 않고, 더 크게 보려면 아래로 보기를 쓰세요(옆으로 스크롤). 휴대폰 편집 화면에는 없습니다.</td></tr>
           <tr><th>쪽 설정</th><td><strong>여백</strong>(보통 20mm · 좁게 12.7mm · 아주 좁게 8mm)과 <strong>줄 간격</strong>(1.0 ~ 2.0, 기본 1.7)은 도구 막대 왼쪽에서 바로 고릅니다. 오른쪽 끝 <strong>머리글·바닥글</strong> 버튼은 창을 열어 <strong>머리글</strong>(각 장 위쪽 가운데), <strong>바닥글</strong>(아래쪽 왼쪽: 자동=제목, 빈 문서는 첫 줄 · 직접 입력 · 없음), <strong>쪽 번호</strong>(1 / 3 · 1 · - 1 - · 없음)를 정합니다. 창에서는 고르는 대로 작은 A4 그림이 바뀌어 미리 볼 수 있고, 모두 출력에도 그대로 반영됩니다.</td></tr>
         </tbody></table>
         <p>다른 웹페이지나 문서에서 복사한 내용은 굵게 · 색 · 표 · 목록만 남기고 정리해서 붙여넣습니다.</p>
@@ -122,6 +139,7 @@ function renderHelp() {
           <tr><td><kbd>Ctrl</kbd>+<kbd>P</kbd></td><td>출력</td></tr>
           <tr><td><kbd>Ctrl</kbd>+<kbd>B</kbd> / <kbd>I</kbd> / <kbd>U</kbd></td><td>굵게 / 기울임 / 밑줄</td></tr>
           <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>&lt;</kbd> <kbd>&gt;</kbd></td><td>글자 작게 / 크게</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+마우스 휠</td><td>용지 위에서: 화면 크기 크게 / 작게 (출력에는 영향 없음)</td></tr>
           <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd> (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd>)</td><td>실행 취소 / 다시 실행. 글자뿐 아니라 표 행·열 · 머리글, 내어쓰기, 이미지 크기도 되돌립니다</td></tr>
         </tbody></table>
 
@@ -141,9 +159,11 @@ function renderHelp() {
       </article></div>`;
 }
 
+// 오른쪽 화면 그리기 (state.view: empty | help | trash | note)
 export function renderMain(retry) {
   hideImgSel(); // 화면을 다시 그리면 선택했던 이미지 요소가 사라지므로
   updateAccount(); // 휴지통 버튼 강조
+  if (state.view !== 'trash' && getMainSlot()) setMainSlot(null); // React가 그리던 화면(휴지통)을 내린다
   if (state.view === 'empty') return renderEmpty();
   if (state.view === 'help') return renderHelp();
   if (state.view === 'trash') return renderTrash();
@@ -176,6 +196,7 @@ export function renderMain(retry) {
             </div>
           </div>
           ${carNav()}
+          ${zoomCtl()}
         </div>`;
     const t = $('#edTitle');
     if (t) {
@@ -201,13 +222,14 @@ export function renderMain(retry) {
         <div class="spacer"></div>
         ${viewBtn('view')}
         <button class="btn" data-act="edit" title="편집 (Enter)">편집</button>
-        <button class="btn" data-act="history" title="버전 기록: 예전 내용 보기·되돌리기">${ICON.history}<span class="btn-label">기록</span></button>
-        <button class="btn" data-act="share" title="읽기 전용 링크로 공유">${ICON.share}<span class="btn-label">공유</span></button>
-        <button class="btn danger" data-act="delete" title="휴지통으로 옮기기 (30일 안에 되살릴 수 있음)">${ICON.trash}<span class="btn-label">삭제</span></button>
-        <button class="btn" data-act="pdf" title="PDF로 저장">PDF</button>
+        <button class="btn tb-more" data-act="history" title="버전 기록: 예전 내용 보기·되돌리기">${ICON.history}<span class="btn-label">기록</span></button>
+        <button class="btn tb-more" data-act="share" title="읽기 전용 링크로 공유">${ICON.share}<span class="btn-label">공유</span></button>
+        <button class="btn danger tb-more" data-act="delete" title="휴지통으로 옮기기 (30일 안에 되살릴 수 있음)">${ICON.trash}<span class="btn-label">삭제</span></button>
+        <button class="btn tb-more" data-act="pdf" title="PDF로 저장">PDF</button>
+        <button class="icon-btn more-btn" data-act="more" title="더보기" aria-label="더보기" aria-haspopup="menu">${ICON.more}</button>
         ${printBtn(true)}
       </div>
-      <div class="workspace"><div class="desk"><div class="sheets${pageView === 'side' ? ' side' : ''}" id="sheets"></div></div>${carNav()}</div>`;
+      <div class="workspace"><div class="desk"><div class="sheets${pageView === 'side' ? ' side' : ''}" id="sheets"></div></div>${carNav()}${zoomCtl()}</div>`;
   const html = docHtml(n);
   const r = paginate(html, blank, n);
   if (S.carNote !== n.id) { S.carNote = n.id; S.carIdx = 0; } // 다른 note를 열면 첫 장부터

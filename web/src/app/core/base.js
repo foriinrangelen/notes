@@ -1,6 +1,22 @@
+/* ============================================================================
+ *  공통 기본값: 저장 키 · 화면 상태(state) · 자주 쓰는 도구
+ * ============================================================================
+ *  - 저장 키(KEY, THEME_KEY, SIDE_KEY …), 휴지통 보관 기간(TRASH_DAYS)
+ *  - $(선택자): document.querySelector 줄임
+ *  - mobile(): 화면 폭이 760px 이하인지 (휴대폰 · 좁은 창)
+ *  - state: 지금 화면 상태 (보고 있는 note, 편집 중인지, 검색어, 휴지통 선택 …)
+ *  - TEXT_COLORS · HIGHLIGHTS · FONT_SIZES · toPt(): 글자색 · 형광펜 · 글자 크기 목록
+ *  - main: 오른쪽 큰 화면 요소 (#main)
+ *
+ *  이 파일은 다른 파일을 import하지 않는다. 다른 파일이 불러오는 순간 바로 써도 안전하다.
+ *  state는 객체라 다른 파일에서 속성을 바꿀 수 있다 (state.editing = true).
+ *  파일끼리 "변수 자체"를 바꿔 넣어야 하는 값은 core/store.js의 S에 둔다.
+ * ========================================================================== */
 export const KEY = 'knotes.v1';
 export const THEME_KEY = 'knotes.theme';
+// document.querySelector 줄임
 export function $(s) { return document.querySelector(s); }
+// 휴대폰 · 좁은 창(760px 이하)인지
 export function mobile() { return matchMedia('(max-width: 760px)').matches; }
 
 // notes: core/store.js의 S.notes 로 옮김

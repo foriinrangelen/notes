@@ -1,3 +1,12 @@
+/* ============================================================================
+ *  표 편집 명령 + 서식 막대 명령 실행(onFmt)
+ * ============================================================================
+ *  onFmt(cmd, btn)  서식 막대 · 표 막대 버튼이 눌렸을 때의 입구. 굵게 · 색 · 정렬 · 링크 · 이미지 ·
+ *                   표 넣기 · 행/열 추가 삭제 · 머리글 행/열 · 쪽 나눔 등을 나눠 실행한다
+ *  tableOp(op)      표 안 커서 기준으로 행 · 열 넣기/지우기
+ *  hdrState / applyHeaders  첫 행 · 첫 열을 th(머리글)로 켜고 끄기 (행 · 열을 바꿔도 유지)
+ *  ensureColgroup   열 너비를 <colgroup>의 %로 관리 (열 경계 끌기로 너비 조절)
+ * ========================================================================== */
 import { $, HIGHLIGHTS, TEXT_COLORS, state } from '../core/base.js';
 import { afterEdit, exec, placeCaret, selClosest } from './edit-layout.js';
 import { histFlush, histGo } from './history.js';
@@ -17,6 +26,7 @@ function colgroupInsert(table, at, src) {
   const c = document.createElement('col'); c.style.width = (w / 2).toFixed(1) + '%';
   if (at >= cols.length) table.querySelector(':scope > colgroup').appendChild(c); else cols[at].before(c);
 }
+// 열을 지울 때 그 열의 너비를 옆 열에 넘겨준다
 function colgroupRemove(table, idx) {
   const cols = colsOf(table);
   if (!cols || !cols[idx]) return;
@@ -32,6 +42,7 @@ export function hdrState(table) {
   const hc = rows.length > 1 && rows.every((r) => r.cells[0] && r.cells[0].tagName === 'TH');
   return { hr, hc };
 }
+// 칸을 td ↔ th로 바꾼다 (속성 · 내용 유지)
 function setCellTag(cell, tag) {
   if (cell.tagName === tag.toUpperCase()) return;
   const n = document.createElement(tag);
@@ -39,9 +50,11 @@ function setCellTag(cell, tag) {
   while (cell.firstChild) n.appendChild(cell.firstChild);
   cell.replaceWith(n);
 }
+// 머리글 행(hr) · 머리글 열(hc) 설정대로 칸을 th/td로
 function applyHeaders(table, hr, hc) {
   [...table.rows].forEach((row, i) => [...row.cells].forEach((c, k) => setCellTag(c, (hr && i === 0) || (hc && k === 0) ? 'th' : 'td')));
 }
+// 표 명령 실행 (행 · 열 넣기/지우기, 너비 같게, 표 삭제 …)
 function tableOp(op) {
   const cell = selClosest('td,th');
   if (!cell) return;
@@ -114,6 +127,7 @@ function colEdgeAt(e) {
   if (i >= row.cells.length - 1) return null;                         // 맨 오른쪽 경계는 표 너비라 조절하지 않는다
   return { table, i };
 }
+// 열 너비를 담을 <colgroup>을 만들거나 열 수에 맞춘다
 function ensureColgroup(table) {
   let cg = table.querySelector(':scope > colgroup');
   const first = table.rows[0];
@@ -156,6 +170,7 @@ document.addEventListener('pointerdown', (e) => {
   document.addEventListener('pointerup', up);
 }, true);
 
+// 글자색 · 형광펜 고르기 칸 열기 (kind: color | highlight)
 function openPop(kind, btn) {
   const pop = $('#pop');
   if (!pop.hidden && pop.dataset.kind === kind) { pop.hidden = true; return; }
@@ -169,6 +184,7 @@ function openPop(kind, btn) {
   pop.style.top = (r.bottom + 6) + 'px';
 }
 
+// 서식 막대 · 표 막대 버튼 실행 (cmd = 버튼의 data-fmt)
 export function onFmt(cmd, btn) {
   $('#pop').hidden = true;
   switch (cmd) {

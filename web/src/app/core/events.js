@@ -1,11 +1,24 @@
+/* ============================================================================
+ *  화면 이벤트 연결 (목록 · 편집 화면 · 캐러셀)
+ * ============================================================================
+ *  불러오는 순간 index.html의 요소들에 이벤트를 건다. 내보내는 함수는 rangeAt() 하나뿐.
+ *  - 왼쪽 목록: 새 note, 검색, 누르기 · 오른쪽 클릭 메뉴 · 키보드 · 끌어서 순서 바꾸기
+ *  - 왼쪽 목록 너비 조절 (#sideResizer)
+ *  - 오른쪽 화면(#main): 버튼 클릭(data-act), 고르기 바꾸기, 입력 · 붙여넣기 · 이미지 끌어 놓기
+ *  - 캐러셀: 트랙패드 가로 밀기 · 터치 밀기로 한 장씩 넘기기
+ *  - 캐러셀 편집: 글자 없는 용지 빈 곳을 누르면 가장 가까운 줄로 커서
+ *
+ *  #main 안은 화면을 바꿀 때마다 innerHTML로 다시 그리므로, 버튼마다 이벤트를 걸지 않고
+ *  #main 하나에 걸어서 data-act 값으로 나눈다 (이벤트 위임).
+ * ========================================================================== */
 import { $, SIDE_KEY, main, state } from './base.js';
 import { sanitizeHtml } from '../lib/sanitize.js';
-import { closeAcctMenu, onAcct, openAcctMenu } from '../account/account.js';
+import { acctMenuOpen, closeAcctMenu, openAcctMenu } from '../account/account.js';
 import { current, esc } from './helpers.js';
 import { fit } from '../page/paginate.js';
 import { render, renderSidebar } from '../view/render.js';
 import { newGroup, toggleGroup } from '../list/groups.js';
-import { closeCtx, ctxItems, groupMenu, noteMenu, togglePin } from '../list/menus.js';
+import { closeCtx, ctxItems, ctxOpen, groupMenu, moreMenu, noteMenu, togglePin } from '../list/menus.js';
 import { dragEnd, dragMove, dragStart, suppressClick } from '../list/drag-order.js';
 import { setPageView } from '../view/page-view.js';
 import { carDesk, carGo, carStep } from '../view/carousel.js';
@@ -18,7 +31,7 @@ import { applyFontSize } from '../editor/font-size.js';
 import { insertImageFile } from '../editor/insert-image.js';
 import { onFmt } from '../editor/table.js';
 import { cancelEdit, caretInSheet, goView, leaveEdit, newNote, saveEdit, select, startEdit } from '../notes/actions.js';
-import { emptyTrash, purgeNote, removeNote, renderTrash, restoreNote } from '../notes/trash.js';
+import { removeNote } from '../notes/trash.js';
 import { savePdf } from '../notes/print.js';
 import { openHistory } from '../notes/versions.js';
 import { openShare } from '../share/share-link.js';
@@ -72,10 +85,9 @@ document.addEventListener('pointermove', dragMove, { passive: false });
 document.addEventListener('pointerup', dragEnd);
 document.addEventListener('pointercancel', dragEnd);
 $('#acctBtn').addEventListener('click', openAcctMenu);
-$('#acctMenu').addEventListener('click', (e) => { const b = e.target.closest('[data-acct]'); if (b) onAcct(b.dataset.acct); });
 document.addEventListener('mousedown', (e) => {
-  if (!$('#acctMenu').hidden && !e.target.closest('#acctMenu, #acctBtn')) closeAcctMenu();
-  if (!$('#ctxMenu').hidden && !e.target.closest('#ctxMenu')) closeCtx();
+  if (acctMenuOpen() && !e.target.closest('.react-menu, #acctBtn')) closeAcctMenu(); // 계정 버튼은 다시 누르면 openAcctMenu가 닫는다
+  if (ctxOpen() && !e.target.closest('#ctxMenu, .react-menu, .more-btn')) closeCtx(); // ⋯ 버튼은 다시 누르면 moreMenu가 닫는다
 });
 noteList.addEventListener('scroll', closeCtx);
 
@@ -114,7 +126,7 @@ main.addEventListener('mousedown', (e) => { if (e.target.closest('.tb, .car-nav 
 let wheelAcc = 0, wheelLock = 0;
 main.addEventListener('wheel', (e) => {
   const desk = carDesk();
-  if (!desk || !desk.contains(e.target) || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+  if (e.ctrlKey || !desk || !desk.contains(e.target) || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return; // Ctrl+휠은 확대/축소 (page/zoom.js)
   e.preventDefault();
   if (Date.now() < wheelLock) return;
   wheelAcc += e.deltaX;
@@ -154,13 +166,6 @@ main.addEventListener('click', (e) => {
   if (f) return onFmt(f.dataset.fmt, f);
   const go = e.target.closest('[data-goto]');
   if (go) { const h = document.getElementById(go.dataset.goto); if (h) h.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
-  // 휴지통 화면
-  const tr = e.target.closest('[data-trash-restore]');
-  if (tr) return restoreNote(tr.dataset.trashRestore);
-  const tp = e.target.closest('[data-trash-purge]');
-  if (tp) return purgeNote(tp.dataset.trashPurge);
-  const ts = e.target.closest('[data-trash-sel]');
-  if (ts) { state.trashSel = ts.dataset.trashSel; renderTrash(); return; }
   const car = e.target.closest('[data-car]');
   if (car) { const v = car.dataset.car; if (v === 'prev') carStep(-1); else if (v === 'next') carStep(1); else carGo(+v, true, !state.editing); return; }
   const side = e.target.closest('#sheets.side > .sheet:not(.cur)'); // 흐리게 보이는 옆 장을 누르면 그 장으로
@@ -177,9 +182,9 @@ main.addEventListener('click', (e) => {
     pdf: savePdf,
     history: openHistory,
     share: openShare,
+    more: () => moreMenu(a),
     page: openPageSetup,
     pageView: () => setPageView(a.closest('.view-seg').dataset.kind, a.dataset.v),
-    emptyTrash,
     back: async () => { if (await leaveEdit()) { document.body.classList.remove('show-detail'); render(); } },
   })[a.dataset.act]?.();
 });

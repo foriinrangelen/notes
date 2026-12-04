@@ -1,3 +1,16 @@
+/* ============================================================================
+ *  HTML 정리 (허용한 태그 · 속성 · 스타일만 남기기)
+ * ============================================================================
+ *  붙여넣기 · 저장 · 불러오기 때 본문 HTML을 이 함수로 거른다. 스크립트 · 이벤트 속성 등은 버린다.
+ *  남기는 것: 문단 · 제목 · 목록 · 표 · 이미지 · 링크 · 글자색/형광펜 · 글자 크기 · 정렬 · 내어쓰기 등
+ *    sanitizeHtml(html)  정리한 HTML 글자
+ *    fragment / htmlText / isEmptyHtml / canon  HTML 조각 · 글자만 · 비었는지 · 비교용 모양
+ *    hangOf / setHang    내어쓰기(padding-left + 음수 text-indent 짝) 읽기 · 쓰기
+ *    imgWidthPct         이미지 너비(%)
+ *
+ *  주의: 편집기에 새 서식을 추가하면 여기서도 그 태그 · 스타일을 허용해야 저장된다.
+ *        data-pgbreak 같은 화면용 표시는 일부러 남기지 않는다 (저장되면 안 됨).
+ * ========================================================================== */
 import { toPt } from '../core/base.js';
 
 /* ---------- HTML sanitizer ---------- */
@@ -7,11 +20,13 @@ const KEEP = /^(P|BR|H2|H3|H4|STRONG|EM|U|S|SPAN|A|UL|OL|LI|BLOCKQUOTE|PRE|CODE|
 const MAP = { H1: 'H2', H5: 'H4', H6: 'H4', B: 'STRONG', I: 'EM', STRIKE: 'S', DEL: 'S', INS: 'U', FONT: 'SPAN', MARK: 'SPAN' };
 const nums = (v) => (v.match(/[\d.]+/g) || []).map(Number);
 
+// 글자색 넣기 (기본 글자색과 비슷한 검정 계열이면 버린다)
 function setColor(el, v) {
   el.style.color = v;
   const n = nums(el.style.color);
   if (n.length >= 3 && n[0] < 60 && n[1] < 60 && n[2] < 60) el.style.removeProperty('color'); // 기본 글자색과 같으면 버린다
 }
+// 형광펜(배경색) 넣기 (투명 · 흰색이면 버린다)
 function setBg(el, v) {
   el.style.backgroundColor = v;
   const n = nums(el.style.backgroundColor);
@@ -20,7 +35,9 @@ function setBg(el, v) {
   }
 }
 
+// src의 자식들을 정리해서 dst에 붙인다
 function cleanChildren(src, dst, inPre) { for (const ch of [...src.childNodes]) cleanNode(ch, dst, inPre); }
+// 노드 하나 정리: 허용한 태그 · 속성 · 스타일만 새 요소로 옮긴다
 function cleanNode(node, dst, inPre) {
   if (node.nodeType === 3) { dst.appendChild(document.createTextNode(node.nodeValue)); return; }
   if (node.nodeType !== 1) return;
@@ -127,6 +144,7 @@ export function hangOf(el) {
   if (!a || !b || +a[1] !== +b[1]) return 0;
   return +a[1] >= 1 && +a[1] <= 150 ? +a[1] : 0;
 }
+// 내어쓰기 넣기/빼기 (padding-left + 음수 text-indent 짝, mm)
 export function setHang(el, mm) {
   if (mm) { const v = Math.round(mm * 10) / 10; el.style.paddingLeft = v + 'mm'; el.style.textIndent = -v + 'mm'; }
   else { el.style.removeProperty('padding-left'); el.style.removeProperty('text-indent'); if (!el.getAttribute('style')) el.removeAttribute('style'); }
@@ -138,6 +156,7 @@ export function imgWidthPct(img) {
   const v = Math.round(parseFloat(m[1]));
   return v >= 5 && v <= 100 ? v : 0;
 }
+// HTML 정리. wrap이면 맨 위의 글자를 <p>로 감싼다
 export function sanitizeHtml(html, wrap = true) {
   const tpl = document.createElement('template');
   tpl.innerHTML = html;
@@ -146,7 +165,11 @@ export function sanitizeHtml(html, wrap = true) {
   if (wrap) normalizeTop(out);
   return out.innerHTML;
 }
+// HTML 글자 → DOM 조각 (화면에 붙이지 않음)
 export function fragment(html) { const t = document.createElement('template'); t.innerHTML = html; return t.content; }
+// HTML의 글자만
 export function htmlText(html) { return fragment(html).textContent; }
+// 글자 · 이미지 · 표 · 구분선 · 쪽 나눔이 하나도 없으면 true
 export function isEmptyHtml(html) { const f = fragment(html); return !f.textContent.trim() && !f.querySelector('img,table,hr,.pb'); }
+// 비교용 HTML (빈 문서는 "", 끝의 빈 문단 제거)
 export function canon(html) { return (isEmptyHtml(html) ? '' : html.replace(/(<p><br><\/p>\s*)+$/, '')); }

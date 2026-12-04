@@ -1,3 +1,14 @@
+/* ============================================================================
+ *  캐러셀 (A4 장을 가로로 넘겨 보기)
+ * ============================================================================
+ *  carGo(i)     i번째 장을 가운데로 (desk를 가로 스크롤)
+ *  carMark()    가운데 장 표시(.cur) · 아래 점 · 화살표 · "A4 · 2 / 4쪽" 갱신
+ *  carStep(±1)  한 장 앞 / 뒤 (← →, 화살표, 밀기)
+ *  carNav()     양옆 화살표 + 아래 점 HTML
+ *  followCaret() 캐러셀 편집: 커서가 있는 장을 가운데로
+ *  backBtn      휴대폰에서 목록으로 돌아가는 버튼 HTML
+ *  지금 가운데 장 번호는 S.carIdx, 그 장을 보던 note는 S.carNote.
+ * ========================================================================== */
 import { S } from '../core/store.js';
 import { $, state } from '../core/base.js';
 import { ICON, svg } from '../ui/icons.js';
@@ -12,6 +23,7 @@ export function carNav() { return `<div class="car-nav" id="carNav" hidden>
       <div class="car-dots" id="carDots"></div>
     </div>`; }
 const carSheets = () => [...document.querySelectorAll('#sheets.side > .sheet, #editWrap.side > #edSheets > .sheet')];
+// 캐러셀이 가로로 스크롤되는 바탕 요소 (보기 · 편집 공통)
 export function carDesk() { const w = $('#sheets.side') || $('#editWrap.side'); return w ? w.parentElement : null; }
 // i번째 장을 가운데로. top = 보기 화면에서 넘길 때 그 장의 맨 위부터
 export function carGo(i, smooth = true, top = false) {
@@ -44,6 +56,7 @@ export function carMark() {
   nav.querySelector('.next').disabled = S.carIdx === n - 1;
   if (!state.editing && $('#pageInfo')) $('#pageInfo').textContent = `A4 · ${S.carIdx + 1} / ${n}쪽`;
 }
+// 한 장 앞(-1) / 뒤(+1)
 export function carStep(d) { return carGo(S.carIdx + d, true, !state.editing); }
 // 좌우 보기 편집: 커서가 있는 장을 가운데로
 export function followCaret() {

@@ -1,3 +1,13 @@
+/* ============================================================================
+ *  서식 도구 막대 HTML (FMTBAR)
+ * ============================================================================
+ *  편집 화면 위쪽 두 번째 줄: 되돌리기 | 여백 · 줄 간격 | 글자 크기 | B I U S 색 형광펜 서식지우기 |
+ *  정렬 | 링크 이미지 표 구분선 쪽나눔 | 머리글 · 바닥글.
+ *  버튼은 data-fmt="명령" 을 달고, 누르면 core/events.js → editor/table.js onFmt()가 실행한다.
+ *  data-state가 있는 버튼은 커서 위치의 서식에 따라 눌린 모양이 된다 (quick-input.js updateToolbarState).
+ *
+ *  주의: 사용자가 디자인을 예전 모양으로 되돌리라고 한 적이 있다. 모양을 바꾸기 전에 먼저 물어볼 것.
+ * ========================================================================== */
 import { FONT_SIZES } from '../core/base.js';
 import { ICON } from '../ui/icons.js';
 import { DEFAULT_LH, LINE_HEIGHTS, MARGINS, MARGIN_LABELS, lhText } from '../page/page-settings.js';

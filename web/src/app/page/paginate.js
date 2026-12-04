@@ -1,3 +1,16 @@
+/* ============================================================================
+ *  쪽 나눔 계산과 A4 용지 그리기 (화면 · 출력 공통)
+ * ============================================================================
+ *  paginate(html, page)  본문을 숨긴 A4 폭에 그려 재고, 장마다 들어갈 블록을 나눈다.
+ *                        표 · 목록은 행 · 항목 단위로 나눌 수 있다. 장마다 start = { k, tag, sub }
+ *                        (그 장의 첫 블록 번호)를 함께 돌려줘서 편집 화면도 같은 곳에서 나눈다.
+ *  renderSheets()        나눈 결과로 A4 용지들(머리글 · 바닥글 · 쪽 번호 포함)을 그린다
+ *  fit()                 창 크기에 맞춰 A4 확대 비율을 정한다 (캐러셀은 양옆 장이 조금 보이게)
+ *  footerText / pageNumText  바닥글 · 쪽 번호 글자
+ *  waitImages()          이미지가 다 불러와져야 높이를 정확히 잴 수 있어서 기다린다
+ *
+ *  주의: 화면과 출력의 쪽 나눔이 같아야 한다. 여기를 고치면 보기 · 편집 · 출력을 모두 확인할 것.
+ * ========================================================================== */
 import { S } from '../core/store.js';
 import { $, mobile } from '../core/base.js';
 import { fragment } from '../lib/sanitize.js';
@@ -5,6 +18,7 @@ import { esc } from '../core/helpers.js';
 import { outerH } from './measure.js';
 import { pageVars } from './page-settings.js';
 import { carGo } from '../view/carousel.js';
+import { ZOOM_MAX, syncZoomCtl } from './zoom.js';
 
 // 블록을 실제로 배치해 높이를 재고 A4 한 장 본문 높이에 맞게 나눈다. (여백이 좁을수록 한 장에 더 많이 들어감)
 // 목록·표·코드 블록은 장을 넘어 이어지고, 소제목은 다음 내용과 같은 장에 붙인다.
@@ -105,6 +119,7 @@ export function pageNumText(fmt, i, total) { return ({ plain: `${i}`, dash: `- $
 // 바닥글 왼쪽 글자: null이면 자동(title = 문서 제목, 빈 문서는 첫 줄), 그 밖에는 직접 입력한 글자('' = 없음)
 export function footerText(page, title) { return (page && page.footer !== null && page.footer !== undefined ? page.footer : title || ''); }
 
+// 나눈 장들을 A4 용지로 그린다 (머리글 · 바닥글 · 쪽 번호 포함)
 export function renderSheets(container, pages, title, firstTitle = false, page = {}) {
   container.innerHTML = '';
   const left = footerText(page, title);
@@ -134,21 +149,34 @@ export function renderSheets(container, pages, title, firstTitle = false, page =
   });
 }
 
-// 작업 영역 너비에 맞게 A4 용지를 축소해서 보여준다 (인쇄에는 영향 없음)
+// 작업 영역 너비에 맞게 A4 용지 크기(zoom)를 정한다 (인쇄에는 영향 없음)
+// 사용자가 고른 배율(S.zoom, page/zoom.js)이 있으면 그 크기로, 없으면 화면에 맞춘다(최대 100%)
 export function fit() {
+  let shown = false, max = ZOOM_MAX; // 오른쪽 아래 크기 버튼에 알릴 것 (#main의 용지 기준)
   document.querySelectorAll('.desk .sheets').forEach((sheets) => {
-    if (sheets.classList.contains('edit-wrap') && mobile()) { sheets.style.zoom = 1; return; }
+    if (sheets.classList.contains('edit-wrap') && mobile()) { sheets.style.zoom = 1; return; } // 휴대폰 편집: 용지 폭이 화면에 맞춰 글이 다시 흐른다
     const desk = sheets.parentElement;
     const cs = getComputedStyle(desk);
     const avail = desk.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
     if (avail <= 0) return;
-    if (!sheets.classList.contains('side')) { sheets.style.zoom = Math.min(1, avail / S.SHEET_W); return; }
-    // 캐러셀: 양옆에 앞 · 뒤 장이 peek만큼 보이게 지금 장 크기를 정하고, 첫 장 · 마지막 장도 가운데 올 수 있게 양옆 여유를 둔다
-    const m = mobile(), peek = m ? 18 : 56, gap = m ? 10 : 28;
-    const z = Math.max(0.2, Math.min(1, (avail - 2 * (peek + gap)) / S.SHEET_W));
-    sheets.style.zoom = z;
-    sheets.style.setProperty('--side-pad', ((avail / z - S.SHEET_W) / 2).toFixed(1) + 'px');
-    sheets.style.setProperty('--side-gap', (gap / z).toFixed(1) + 'px');
-    carGo(S.carIdx, false);
+    const inMain = !!sheets.closest('#main .workspace');
+    let z;
+    if (!sheets.classList.contains('side')) { // 아래로 보기 · 한 장으로 편집: 화면보다 크면 옆으로 스크롤
+      z = S.zoom ?? Math.min(1, avail / S.SHEET_W);
+      sheets.style.zoom = z;
+    } else {
+      // 캐러셀: 양옆에 앞 · 뒤 장이 peek만큼 보이게 지금 장 크기를 정하고, 첫 장 · 마지막 장도 가운데 올 수 있게 양옆 여유를 둔다
+      // 고른 배율이 있으면 그 크기로. 단 옆으로 스크롤할 수 없어서 화면 폭(avail)보다 크게는 안 된다
+      const m = mobile(), peek = m ? 18 : 56, gap = m ? 10 : 28;
+      const cap = avail / S.SHEET_W;
+      z = S.zoom != null ? Math.max(0.2, Math.min(S.zoom, cap)) : Math.max(0.2, Math.min(1, (avail - 2 * (peek + gap)) / S.SHEET_W));
+      sheets.style.zoom = z;
+      sheets.style.setProperty('--side-pad', Math.max(0, (avail / z - S.SHEET_W) / 2).toFixed(1) + 'px');
+      sheets.style.setProperty('--side-gap', (gap / z).toFixed(1) + 'px');
+      if (inMain) max = cap;
+      carGo(S.carIdx, false);
+    }
+    if (inMain) { S.zoomNow = z; shown = true; }
   });
+  syncZoomCtl(shown, max);
 }

@@ -1,12 +1,30 @@
+/* ============================================================================
+ *  좁은 화면 · 휴대폰
+ * ============================================================================
+ *  760px 이하(core/base.js mobile()와 같은 기준): 목록과 화면을 한 번에 하나씩 보여 준다.
+ *  560px 이하: 휴대폰 폭. 막대 · 여백을 더 줄인다.
+ * ========================================================================== */
 /* ---------- Responsive ---------- */
+/* 보기 화면 막대가 넘치지 않게: 오른쪽 화면(.main) 폭이 860px보다 좁으면 기록 · 공유 · 삭제 · PDF를 ⋯ 메뉴로 (list/menus.js moreMenu).
+   화면 폭이 아니라 .main 폭을 본다(container query) → 휴대폰뿐 아니라 좁은 창 · 넓은 목록에서도 맞는다.
+   860px = 버튼 글자(기록 · 공유 …)가 보일 때 막대 전체 폭(약 840px) + 여유 */
+.main { container: main / inline-size; }
+.more-btn { display: none; }
+@container main (max-width: 860px) {
+  .toolbar .tb-more { display: none; }
+  .more-btn { display: inline-grid; }
+}
+@container main (max-width: 359px) { .toolbar .info { display: none; } } /* 아주 좁은 휴대폰(320px): 쪽수 글자도 숨김 (캐러셀 점으로 위치가 보인다) */
 @media (max-width: 560px) {
   .btn-label, .status .st-txt { display: none; }
+  .toolbar .trash-count { display: none; } /* 휴지통 막대: 개수는 왼쪽 휴지통 버튼에도 있다 */
   .toolbar.editing [data-act="print"] { display: none; } /* 휴대폰 편집 화면은 자리가 좁아서 출력은 보기 화면에서 */
   .help-inner { padding: 20px 16px 56px; }
+  .zoom-ctl { right: 12px; bottom: 58px; } /* 휴대폰: 캐러셀 점과 겹치지 않게 위로 */
 }
 @media (max-width: 760px) {
   .side-resizer { display: none; }
-  .app { grid-template-columns: 1fr; }
+  .app { grid-template-columns: minmax(0, 1fr); } /* minmax(0, …): 띄어쓰기 없는 긴 note 제목이 칸을 넓혀 화면이 옆으로 넘치지 않게 (제목은 … 로 줄임) */
   .main { display: none; }
   body.show-detail .sidebar { display: none; }
   body.show-detail .main { display: flex; }

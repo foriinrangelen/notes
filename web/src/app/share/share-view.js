@@ -1,3 +1,12 @@
+/* ============================================================================
+ *  공유 화면 · 내보내기/가져오기 · 확인 창 · 알림
+ * ============================================================================
+ *  이름과 달리 여러 공용 기능이 모여 있다:
+ *    openSharePage(token)  /s/<토큰>으로 열었을 때의 읽기 전용 화면 (navbar 없음)
+ *    exportNotes / importNotes  JSON 백업 파일 내보내기 · 가져오기 (이미지도 파일 안에 넣는다)
+ *    ask({ message, input })    확인/입력 창. await ask(...) → true/false 또는 입력값(취소 null)
+ *    toast(msg, action)         아래쪽 짧은 알림 (되돌리기 버튼을 넣을 수 있다)
+ * ========================================================================== */
 import { S } from '../core/store.js';
 import { $, state } from '../core/base.js';
 import { ICON } from '../ui/icons.js';
@@ -54,6 +63,7 @@ export async function openSharePage(token) {
 
 // 백업 파일 하나로 완전하도록, 이미지 저장소(/img/...)의 이미지는 파일 안에 data: 주소로 넣는다
 const IMG_URL_RE = /\/img\/[A-Za-z0-9_-]{20,40}/g;
+// /img/... 이미지를 data URL로 바꿔 넣는다 (백업 파일 하나로 완전하도록)
 async function embedImages(list) {
   const urls = new Set();
   list.forEach((n) => (n.html.match(IMG_URL_RE) || []).forEach((u) => urls.add(u)));
@@ -65,6 +75,7 @@ async function embedImages(list) {
   }));
   return list.map((n) => ({ ...n, html: n.html.replace(IMG_URL_RE, (u) => map.get(u) || u) }));
 }
+// notes를 JSON 백업 파일로 내려받기
 export async function exportNotes() {
   const list = await embedImages(S.notes.filter((n) => !(state.isNew && n.id === state.selectedId)));
   const blob = new Blob([JSON.stringify({ app: 'knotes', version: 2, groups: S.groups, notes: list }, null, 2)], { type: 'application/json' });
@@ -77,6 +88,7 @@ export async function exportNotes() {
   toast(`notes ${S.notes.length}개를 내보냈습니다.`);
 }
 
+// JSON 백업 파일 가져오기 (같은 id의 note는 덮어씀, 그룹도 함께)
 export function importNotes(file) {
   const reader = new FileReader();
   reader.onload = async () => {
@@ -107,6 +119,7 @@ export function importNotes(file) {
 
 // 확인/입력 창. input이면 입력값(취소 시 null), 아니면 true/false로 끝난다
 let dlgResolve = null;
+// 확인/입력 창 열기. await 하면 확인 true · 취소 false (input이면 입력값 · 취소 null)
 export function ask({ message, input = false, value = '', ok = '확인', danger = false, maxLength = 500, type = 'text' }) {
   if (dlgResolve) dlgResolve(input ? null : false);
   const wrap = $('#dlg'), inp = $('#dlgInput'), okBtn = wrap.querySelector('[data-dlg="ok"]');
@@ -126,6 +139,7 @@ export function ask({ message, input = false, value = '', ok = '확인', danger 
     wrap.dataset.input = input ? '1' : '';
   });
 }
+// 확인/입력 창 닫기 (okPressed: 확인을 눌렀는지)
 export function closeDlg(okPressed) {
   if (!dlgResolve) return;
   const input = $('#dlg').dataset.input === '1';

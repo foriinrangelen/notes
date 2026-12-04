@@ -1,3 +1,11 @@
+/* ============================================================================
+ *  본문 이미지 선택 · 크기 조절 · 정렬
+ * ============================================================================
+ *  편집 중 이미지를 누르면 테두리 상자(#imgSel)가 뜬다: 모서리 끌기로 크기(%), 정렬 · 크기 버튼, 삭제.
+ *  hideImgSel()  상자 닫기 (화면을 다시 그리거나 다른 페이지로 갈 때)
+ *  pop           글자색 · 형광펜 고르기 칸(#pop) 요소
+ *  이미지 너비는 style="width: N%"로 저장한다 (용지 폭 기준).
+ * ========================================================================== */
 import { S } from '../core/store.js';
 import { $, main, state } from '../core/base.js';
 import { imgWidthPct } from '../lib/sanitize.js';
@@ -24,6 +32,7 @@ function imgBoxWidth(img) {
 }
 // 지금 보이는 너비를 %로 (크기를 정한 적 없으면 실제로 보이는 비율을 계산)
 const curImgPct = (img) => imgWidthPct(img) || Math.min(100, Math.round(img.offsetWidth / Math.max(1, imgBoxWidth(img)) * 100));
+// 선택 상자를 이미지 위치 · 크기에 맞춘다
 function placeImgSel() {
   if (!selImg) return;
   const b = $('#edBody');
@@ -35,6 +44,7 @@ function placeImgSel() {
   $('#imgPct').textContent = pct + '%';
   imgSel.querySelectorAll('[data-imgw]').forEach((btn) => btn.classList.toggle('on', btn.dataset.imgw === String(set) || (btn.dataset.imgw === '0' && !set)));
 }
+// 이미지 선택 상자 보이기
 function showImgSel(img) {
   selImg = img;
   imgSel.hidden = false;
@@ -50,11 +60,14 @@ function showImgSel(img) {
     s.addRange(r);
   });
 }
+// 이미지 선택 상자 닫기
 export function hideImgSel() { selImg = null; document.getElementById('imgSel').hidden = true; }
+// 이미지 너비(%) 정하기 (없으면 원래 크기)
 function setImgWidth(img, pct) {
   if (pct) img.style.width = pct + '%'; else img.style.removeProperty('width');
   if (!img.getAttribute('style')) img.removeAttribute('style');
 }
+// 이미지가 바뀐 뒤: 쪽 표시 · 상자 위치 · 편집 기록
 function imgChanged() { schedulePreview(); placeImgSel(); histLater(); }
 
 // 편집 중인 이미지를 누르면 선택, 그 밖(사이드바 포함)을 누르면 해제. 크기 상자 안은 그대로 둔다
@@ -72,6 +85,7 @@ $('#imgBar').addEventListener('click', (e) => {
   setImgWidth(selImg, parseInt(btn.dataset.imgw, 10));
   imgChanged();
 });
+// 선택한 이미지 지우기 (Ctrl+Z로 되돌릴 수 있게 편집기 명령으로)
 function removeSelImg() {
   const img = selImg;
   hideImgSel();

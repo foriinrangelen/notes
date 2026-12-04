@@ -1,3 +1,13 @@
+/* ============================================================================
+ *  쪽 보기 방식: side(캐러셀, 기본) | down(아래로 · 한 장으로)
+ * ============================================================================
+ *  보기 화면과 편집 화면이 같은 값을 쓴다 (localStorage knotes.pageView).
+ *    보기 [캐러셀 | 아래로]  ↔  편집 [캐러셀 | 한 장으로]
+ *  viewBtn(kind)     막대의 두 칸 버튼 HTML
+ *  setPageView(k,v)  바꾸고 다시 그린다
+ *  sideEdit()        캐러셀 편집인지 (휴대폰은 항상 한 장으로)
+ *  pageView는 let으로 export된 값이라 다른 파일에서는 읽기만 한다 (바꾸는 건 이 파일의 setPageView).
+ * ========================================================================== */
 import { S } from '../core/store.js';
 import { $, mobile, state } from '../core/base.js';
 import { ICON } from '../ui/icons.js';
@@ -17,6 +27,7 @@ import { hideImgSel } from '../editor/image-resize.js';
 const VIEW_KEY = 'knotes.pageView', EDIT_VIEW_KEY = 'knotes.editView'; // EDIT_VIEW_KEY: 예전에 따로 고르던 값, 이제 지운다
 export let pageView = 'side', editView = 'side';
 try { if (localStorage.getItem(VIEW_KEY) === 'down') pageView = editView = 'down'; localStorage.removeItem(EDIT_VIEW_KEY); } catch (e) {}
+// 캐러셀 편집인지 (휴대폰은 항상 한 장으로)
 export function sideEdit() { return editView === 'side' && !mobile(); }
 // 위쪽 막대의 두 칸 버튼, 지금 방식이 칠해져 있다. 보기 화면: [캐러셀 | 아래로], 편집 화면: [캐러셀 | 한 장으로]
 export function viewBtn(kind) {
@@ -29,6 +40,7 @@ export function viewBtn(kind) {
       <button type="button" class="btn" role="radio" data-act="pageView" data-v="down" aria-checked="${cur === 'down'}" title="${down.title}">${down.icon}<span class="btn-label">${down.label}</span></button>
     </div>`;
 }
+// 쪽 보기 방식 바꾸기 (보기 · 편집 함께) → 저장 · 다시 그리기
 export function setPageView(kind, v) {
   if (v !== 'side' && v !== 'down') return;
   if (v === (kind === 'edit' ? editView : pageView)) return;

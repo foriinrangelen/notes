@@ -1,14 +1,20 @@
+/* ============================================================================
+ *  휴지통
+ * ============================================================================
+ *  removeNote → 휴지통으로 (deletedAt), restoreNote → 되돌리기
+ *  purgeNote / emptyTrash → 완전히 삭제 (서버의 버전 기록 · 공유 링크도 함께)
+ *  purgeExpiredTrash()    30일(TRASH_DAYS)이 지난 것 지우기 (서버도 매일 정리한다: src/jobs/cleanup.ts)
+ *  renderTrash()          휴지통 화면 (React로 옮김: src/notes-ui/TrashView.tsx. 여기서는 자리만 알린다)
+ * ========================================================================== */
 import { S } from '../core/store.js';
 import { $, DAY_MS, TRASH_DAYS, mobile, state } from '../core/base.js';
-import { ICON } from '../ui/icons.js';
 import { persist } from '../data/sync.js';
 import { updateAccount } from '../account/account.js';
-import { docHtml, esc, footLabel, noteName, rel } from '../core/helpers.js';
-import { fit, paginate, renderSheets } from '../page/paginate.js';
+import { noteName } from '../core/helpers.js';
 import { render, renderSidebar, visible } from '../view/render.js';
-import { backBtn } from '../view/carousel.js';
 import { endEdit } from './actions.js';
 import { ask, toast } from '../share/share-view.js';
+import { getMainSlot, setMainSlot } from '../ui/react-slots.js';
 
 /* ---------- 휴지통 ----------
    삭제하면 바로 지우지 않고 휴지통으로 옮긴다(deletedAt에 시각 기록). 30일 안에는 되살릴 수 있고,
@@ -30,7 +36,8 @@ export function removeNote(id = state.selectedId) {
     document.body.classList.remove('show-detail');
     persist(); render();
   } else {
-    persist(); renderSidebar();
+    persist();
+    if (state.view === 'trash') render(); else renderSidebar(); // 휴지통 화면을 보는 중이면 목록에 바로 보이게
   }
   toast('휴지통으로 옮겼습니다.', { label: '되돌리기', act: () => restoreNote(n.id, pos) });
 }
@@ -49,6 +56,7 @@ export function restoreNote(id, pos = null) {
   if (state.view === 'trash') render(); else renderSidebar();
   toast(`"${noteName(n)}" note를 되살렸습니다.`);
 }
+// 휴지통의 note 하나를 완전히 삭제 (묻고 나서)
 export async function purgeNote(id) {
   const n = S.trash.find((x) => x.id === id);
   if (!n || !(await ask({ message: `"${noteName(n)}" note를 완전히 삭제할까요?\n버전 기록과 공유 링크도 함께 지워지고, 되돌릴 수 없습니다.`, ok: '완전히 삭제', danger: true }))) return;
@@ -57,6 +65,7 @@ export async function purgeNote(id) {
   persist(); render();
   toast('완전히 삭제했습니다.');
 }
+// 휴지통 비우기 (묻고 나서)
 export async function emptyTrash() {
   if (!S.trash.length) return;
   if (!(await ask({ message: `휴지통의 notes ${S.trash.length}개를 모두 완전히 삭제할까요?\n되돌릴 수 없습니다.`, ok: '휴지통 비우기', danger: true }))) return;
@@ -72,33 +81,16 @@ export function purgeExpiredTrash() {
   S.trash = S.trash.filter((n) => n.deletedAt > cut);
   return before - S.trash.length;
 }
-const daysLeft = (n) => Math.max(0, Math.ceil((n.deletedAt + TRASH_DAYS * DAY_MS - Date.now()) / DAY_MS));
-
+// 휴지통 화면 그리기. 화면 자체는 React로 옮겼다 → src/notes-ui/TrashView.tsx
+// 여기서는 #main 안에 React가 그릴 자리(#trashRoot)를 두고 알림판(ui/react-slots.js)에 적기만 한다.
+// 이미 휴지통 화면이면 자리는 그대로 두고 rev만 올려서 다시 그리게 한다 (목록 · 고른 note가 바뀌었을 때)
 export function renderTrash() {
-  const sel = S.trash.find((n) => n.id === state.trashSel) || null;
-  $('#main').innerHTML = `
-      <div class="toolbar">${backBtn}<span class="tb-title">휴지통</span>
-        <span class="info">${S.trash.length ? `notes ${S.trash.length}개` : ''}</span>
-        <div class="spacer"></div>
-        ${sel ? `<button class="btn" data-trash-restore="${esc(sel.id)}">${ICON.restore}<span class="btn-label">되살리기</span></button>
-          <button class="btn danger" data-trash-purge="${esc(sel.id)}">완전히 삭제</button>` : ''}
-        ${S.trash.length ? '<button class="btn danger" data-act="emptyTrash">휴지통 비우기</button>' : ''}
-      </div>
-      <div class="trash">
-        <div class="trash-list">
-          <div class="trash-note">지운 notes는 ${TRASH_DAYS}일 동안 여기에 보관된 뒤 완전히 삭제됩니다. 눌러서 내용을 확인하고 되살릴 수 있습니다.</div>
-          ${S.trash.map((n) => `
-            <div class="trash-item${sel === n ? ' active' : ''}" data-trash-sel="${esc(n.id)}" role="button" tabindex="0">
-              <span class="tt"><b>${esc(noteName(n))}</b><span>${rel(n.deletedAt)} 삭제 · ${daysLeft(n)}일 뒤 완전히 삭제</span></span>
-              <button class="icon-btn" data-trash-restore="${esc(n.id)}" title="되살리기" aria-label="되살리기">${ICON.restore}</button>
-            </div>`).join('') || '<div class="list-empty">휴지통이 비어 있습니다.</div>'}
-        </div>
-        <div class="desk">${sel ? '<div class="sheets" id="sheets"></div>' : '<div class="empty blank-state" style="height:100%;display:grid;place-items:center"><p>휴지통 목록에서 note를 고르면 내용을 볼 수 있습니다.</p></div>'}</div>
-      </div>`;
-  if (sel) {
-    const blank = sel.layout === 'blank';
-    renderSheets($('#sheets'), paginate(docHtml(sel), blank, sel).pages, footLabel(sel), blank, sel);
-    fit();
+  let host = $('#main > #trashRoot');
+  if (!host) {
+    $('#main').innerHTML = '<div id="trashRoot" class="react-slot"></div>';
+    host = $('#trashRoot');
   }
+  const cur = getMainSlot();
+  setMainSlot({ kind: 'trash', el: host, rev: (cur && cur.el === host ? cur.rev : 0) + 1 });
   updateAccount();
 }

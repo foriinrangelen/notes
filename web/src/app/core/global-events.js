@@ -1,13 +1,27 @@
+/* ============================================================================
+ *  앱 전체 이벤트: 확인 창 · 단축키 · 출력 · 창 닫기 · 창 크기
+ * ============================================================================
+ *  - 확인/입력 창(#dlg)의 버튼
+ *  - 단축키(keydown): F5 지금 시각, Ctrl+S 저장, Ctrl+Z/Y 편집 기록, Ctrl+> / Ctrl+< 글자 크기,
+ *    Enter 편집 시작, Esc 닫기 · 취소, ← → 캐러셀 넘기기, Tab/Shift+Tab 들여쓰기 · 내어쓰기 등
+ *  - beforeprint/afterprint: 출력 직전에 출력용 화면(#printRoot)을 만들고, 끝나면 비운다
+ *  - beforeunload: 저장 안 한 편집 · 서버에 못 보낸 변경이 있으면 떠나기 전에 묻는다
+ *  - resize: A4 크기 다시 맞추기
+ *
+ *  주의: 이 앱에는 notes 말고 다른 페이지(/market …)도 있다.
+ *        notes 단축키는 document.body.dataset.page === "notes"일 때만 동작하게 막아 두었다
+ *        (값은 React App.tsx → app/bridge.js setCurrentPage()가 넣는다).
+ * ========================================================================== */
 import { S } from './store.js';
 import { $, mobile, state } from './base.js';
 import { sync } from '../data/sync.js';
-import { closeAcctMenu } from '../account/account.js';
+import { acctMenuOpen, closeAcctMenu } from '../account/account.js';
 import { current } from './helpers.js';
 import { fit } from '../page/paginate.js';
-import { closeCtx } from '../list/menus.js';
+import { closeCtx, ctxOpen } from '../list/menus.js';
 import { pageView } from '../view/page-view.js';
 import { carStep } from '../view/carousel.js';
-import { applyPageSetup, focusEditor } from '../page/page-setup-dialog.js';
+import { focusEditor } from '../page/page-setup-dialog.js';
 import { exec, schedulePreview, selClosest } from '../editor/edit-layout.js';
 import { insertNow } from '../editor/insert-now.js';
 import { histGo } from '../editor/history.js';
@@ -37,14 +51,13 @@ document.addEventListener('keydown', (e) => {
     else if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); closeDlg(true); }
     return;
   }
-  if (!$('#modal').hidden) { // 공용 창이 열려 있으면 Esc=닫기, 쪽 설정 창에서 Enter=적용. 앱 단축키는 쓰지 않는다
+  if (modalOpen()) { // 창(src/notes-ui/)이 열려 있으면 Esc=닫기만. 앱 단축키는 쓰지 않는다 (머리글 · 바닥글 창의 Enter=적용은 창이 직접 처리)
     if (e.key === 'Escape') { e.preventDefault(); closeModal(); }
-    else if (e.key === 'Enter' && !e.isComposing && modalOpen('page') && e.target.tagName === 'INPUT') { e.preventDefault(); applyPageSetup(); }
     return;
   }
   if (document.body.classList.contains('locked') || document.body.classList.contains('share-mode') || document.body.dataset.page !== 'notes') return; // 로그인 화면·공유 화면·다른 페이지에서는 notes 단축키를 쓰지 않는다
-  if (e.key === 'Escape' && !$('#acctMenu').hidden) { closeAcctMenu(); $('#acctBtn').focus(); return; }
-  if (e.key === 'Escape' && !$('#ctxMenu').hidden) { closeCtx(); return; }
+  if (e.key === 'Escape' && acctMenuOpen()) { closeAcctMenu(); $('#acctBtn').focus(); return; }
+  if (e.key === 'Escape' && ctxOpen()) { closeCtx(); return; }
   const ae = document.activeElement;
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) || ae.isContentEditable;
   if (state.editing) {

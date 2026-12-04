@@ -4,19 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Notes</title>
+<!-- 탭 아이콘 · 홈 화면 아이콘: 로고와 같은 얼굴 사진 (public/favicon.png 64px, apple-touch-icon.png 180px) -->
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="/src/styles/index.css">
 </head>
 <body class="locked">
 
-<header class="topnav">
-  <a class="topnav-brand" href="/" aria-label="Notes 처음으로" title="Notes"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></a>
-  <nav class="topnav-links" aria-label="페이지">
-    <a href="/" data-page="notes">notes</a>
-    <a href="/market" data-page="market">중고거래</a>
-  </nav>
-</header>
+<!-- React가 그리는 곳: 위쪽 navbar, 페이지들(src/App.tsx).
+     notes 화면(아래 .app)은 React가 시작하면 이 안의 자리(NotesPage)로 옮겨진다 -->
+<div id="root"></div>
 
-<div class="app">
+<!-- notes 화면 (기존 코드 src/app/ 이 직접 다룬다). 처음에는 숨겨 두고, React의 NotesPage가 자기 자리로 옮기면서 보여 준다 -->
+<div class="app" hidden>
   <aside class="sidebar">
     <div class="side-top">
       <div class="search">
@@ -48,8 +48,6 @@
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 15 5-5 5 5"/></svg>
       </button>
       <input type="file" id="importFile" accept="application/json,.json" hidden>
-      <input type="file" id="avatarFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
-      <input type="file" id="cloudFile" multiple hidden>
     </div>
     <div class="side-resizer" id="sideResizer" role="separator" aria-orientation="vertical" aria-label="목록 너비 조절" title="끌어서 너비 조절 · 두 번 눌러 원래대로"></div>
   </aside>
@@ -57,38 +55,6 @@
   <main class="main" id="main"></main>
 </div>
 
-<section class="route-page" id="marketPage" aria-labelledby="marketTitle" hidden>
-  <div class="route-inner">
-    <h1 id="marketTitle">중고거래 검색</h1>
-    <p class="route-sub">여러 중고거래 사이트에서 키워드로 게시물을 모아 보는 페이지입니다. 아직 준비 중입니다.</p>
-  </div>
-</section>
-
-<div class="auth" id="auth" hidden>
-  <form class="auth-card" id="authForm" novalidate>
-    <h1 id="authTitle">로그인</h1>
-    <p class="auth-sub" id="authSub"></p>
-    <label class="auth-label" id="authUserWrap"><span id="authUserLbl">아이디</span>
-      <input class="field" id="authUser" name="username" autocomplete="username" maxlength="20" autocapitalize="off" spellcheck="false">
-    </label>
-    <label class="auth-label" id="authEmailWrap" hidden>이메일
-      <input class="field" id="authEmail" name="email" type="email" autocomplete="email" maxlength="254" spellcheck="false">
-    </label>
-    <label class="auth-label" id="authPwWrap"><span id="authPwLbl">비밀번호</span>
-      <input class="field" id="authPw" name="password" type="password" autocomplete="current-password">
-    </label>
-    <label class="auth-label" id="authPw2Wrap" hidden>비밀번호 확인
-      <input class="field" id="authPw2" type="password" autocomplete="new-password">
-    </label>
-    <div class="auth-row" id="authRememberWrap">
-      <label class="auth-check"><input type="checkbox" id="authRemember" checked> 자동 로그인</label>
-      <button class="auth-link" type="button" id="authForgot" hidden>비밀번호를 잊으셨나요?</button>
-    </div>
-    <p class="auth-err" id="authErr" role="alert"></p>
-    <button class="btn primary auth-btn" type="submit" id="authBtn">로그인</button>
-    <button class="auth-link" type="button" id="authSwitch">계정이 없으신가요? 가입하기</button>
-  </form>
-</div>
 <div class="pop" id="pop" hidden></div>
 <div class="img-sel" id="imgSel" hidden>
   <div class="img-bar" id="imgBar">
@@ -104,7 +70,6 @@
   <span class="h nw" data-dir="-1"></span><span class="h ne" data-dir="1"></span>
   <span class="h sw" data-dir="-1"></span><span class="h se" data-dir="1"></span>
 </div>
-<div class="menu" id="acctMenu" role="menu" hidden></div>
 <div class="menu" id="ctxMenu" role="menu" hidden></div>
 <div class="dlg-wrap" id="dlg" hidden>
   <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgMsg">
@@ -114,16 +79,6 @@
       <button class="btn" data-dlg="cancel">취소</button>
       <button class="btn primary" data-dlg="ok">확인</button>
     </div>
-  </div>
-</div>
-<div class="modal-wrap" id="modal" hidden>
-  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-    <div class="modal-head">
-      <h2 id="modalTitle"></h2>
-      <button class="icon-btn" type="button" data-modal-close aria-label="닫기" title="닫기 (Esc)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
-    </div>
-    <div class="modal-body" id="modalBody"></div>
-    <div class="modal-foot" id="modalFoot"></div>
   </div>
 </div>
 <div class="share-page" id="sharePage" hidden></div>
@@ -136,6 +91,6 @@
 <div id="printRoot"></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script type="module" src="/src/main.js"></script>
+<script type="module" src="/src/main.tsx"></script>
 </body>
 </html>

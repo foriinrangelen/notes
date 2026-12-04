@@ -1,3 +1,10 @@
+/* ============================================================================
+ *  notes 앱 틀
+ * ============================================================================
+ *  .app = 왼쪽 목록(--side-w, 끌어서 조절) + 오른쪽 화면 두 칸 그리드.
+ *  그룹 · notes 목록 · 계정 칸 · 서식 도구 막대(#fmtbar) · 표 막대(#tblBar) · 쪽 설정 창 · 이미지 크기 상자.
+ *  .app 높이는 nav.css에서 "화면 − navbar 높이"로 덮어쓴다.
+ * ========================================================================== */
 /* ---------- App layout ---------- */
 .app { display: grid; grid-template-columns: var(--side-w, 256px) 1fr; height: 100vh; height: 100dvh; }
 .sidebar { position: relative; }
@@ -33,7 +40,7 @@ body.is-resizing, body.is-resizing * { cursor: col-resize !important; user-selec
 
 .sidebar { display: flex; flex-direction: column; min-height: 0; background: var(--surface); border-right: 1px solid var(--border); }
 .side-top { display: flex; gap: 8px; padding: 12px; border-bottom: 1px solid var(--border); }
-.search { flex: 1; position: relative; }
+.search { flex: 1; min-width: 0; position: relative; } /* min-width 0: 좁은 휴대폰에서 검색 칸이 줄어들게 */
 .search svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
 .search input { height: 32px; padding-left: 30px; background: var(--bg); }
 .note-list { flex: 1; overflow-y: auto; padding: 4px 6px 8px; }
@@ -216,3 +223,4 @@ body.img-resizing, body.img-resizing * { cursor: nwse-resize !important; user-se
 .sheets { width: 210mm; margin: 0 auto; }
 .empty { flex: 1; display: grid; place-items: center; color: var(--muted); text-align: center; padding: 24px; }
 .empty p { margin: 0 0 14px; }
+.react-slot { display: contents; } /* 기존 화면 안에서 React가 그리는 자리 (자기 상자 없이 자식만 놓인다) */

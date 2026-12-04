@@ -1,3 +1,17 @@
+/* ============================================================================
+ *  로그인 · 가입 · 비밀번호 찾기/재설정 · 로그아웃
+ * ============================================================================
+ *  showAuth(mode)     로그인 화면 (mode: login | signup | forgot | reset). body.locked로 앱을 가린다
+ *                     화면(입력 칸 · 확인 · 오류 · 화면 바꾸기)은 React: src/notes-ui/AuthScreen.tsx
+ *  signIn() / requestPasswordReset() / resetPassword()  그 화면이 부르는 서버 요청
+ *  loadAccount(user)  로그인 뒤: 서버 notes 불러오기 + 오프라인 저장본 합치기 + 화면 열기
+ *  enterApp()         로그인 화면을 닫고 앱을 그린다
+ *  flushSync()        아직 못 보낸 변경을 지금 보낸다 (로그아웃 전)
+ *  sessionExpired()   서버가 401을 주면 → 다시 로그인 화면
+ *  logout()           편집 · 동기화를 정리하고 로그아웃
+ *
+ *  로그인 화면에서는 위쪽 navbar도 숨긴다 (CSS: body.locked .topnav).
+ * ========================================================================== */
 import { S } from '../core/store.js';
 import { $, state } from '../core/base.js';
 import { clearLocalData, fixGroupRefs, readLocalData, sanitizeGroup, sanitizeNote } from '../data/storage.js';
@@ -12,70 +26,34 @@ import { leaveEdit } from '../notes/actions.js';
 import { purgeExpiredTrash } from '../notes/trash.js';
 import { ask, toast } from '../share/share-view.js';
 import { closeModal } from '../ui/modal.js';
-import { cloud } from '../cloud/cloud-files.js';
+import { resetCloud } from '../cloud/cloud-files.js';
+import { setAuthSlot, setMainSlot } from '../ui/react-slots.js';
 
 /* ---------- 로그인 (서버) ----------
    비밀번호 확인과 로그인 상태는 서버가 맡는다. 로그인 상태는 화면 코드가 읽을 수 없는 쿠키(HttpOnly)로 유지된다.
    자동 로그인: 켜면 30일(쓰는 동안 계속 연장), 끄면 브라우저를 닫을 때 로그아웃. */
 const LAST_USER_KEY = 'knotes.lastUser';
-// mode: login | signup | forgot(재설정 메일 요청) | reset(메일 링크로 와서 새 비밀번호 정하기)
-let authMode = 'login', reauthUserId = null; // resetToken → core/store.js
-const AUTH_SUBS = {
-  signup: '로그인은 아이디로 합니다. 이메일은 나중에 비밀번호를 찾을 때 쓰입니다.',
-  forgot: '가입할 때 쓴 아이디나 이메일을 입력하세요. 비밀번호를 다시 정하는 링크를 이메일로 보내 드립니다. 링크는 1시간 동안 쓸 수 있습니다.',
-  reset: '새 비밀번호를 정하세요. 바꾸면 다른 기기의 로그인은 모두 끝납니다.',
-};
+let reauthUserId = null; // 로그인이 만료된 계정 (같은 계정으로 다시 로그인하면 화면 그대로 저장만 이어서). resetToken → core/store.js
+let authRev = 0;
 
-export function showAuth(mode = 'login', message = '') {
-  authMode = mode;
-  const signup = mode === 'signup', forgot = mode === 'forgot', reset = mode === 'reset';
+// 로그인 화면 보여 주기. mode: login | signup | forgot(재설정 메일 요청) | reset(메일 링크로 와서 새 비밀번호 정하기)
+// message: 빨간 오류 글, ok: 초록 안내 글. 화면은 React: src/notes-ui/AuthScreen.tsx (알림판 auth 자리)
+export function showAuth(mode = 'login', message = '', ok = '') {
   document.body.classList.add('locked');
   closeAcctMenu(); closeCtx(); closeModal(); $('#pop').hidden = true;
-  $('#auth').hidden = false;
-  $('#authTitle').textContent = { signup: '계정 만들기', forgot: '비밀번호 찾기', reset: '새 비밀번호 정하기' }[mode] || '로그인';
-  $('#authSub').textContent = AUTH_SUBS[mode] || '';
-  $('#authSub').className = 'auth-sub';
-  $('#authSub').hidden = !AUTH_SUBS[mode];
-  $('#authUserWrap').hidden = reset;
-  $('#authUserLbl').textContent = forgot ? '아이디 또는 이메일' : '아이디';
-  $('#authUser').maxLength = forgot ? 254 : 20;
-  $('#authPwWrap').hidden = forgot;
-  $('#authPwLbl').textContent = reset ? '새 비밀번호' : '비밀번호';
-  $('#authPw2Wrap').hidden = !(signup || reset);
-  $('#authEmailWrap').hidden = !signup;
-  $('#authRememberWrap').hidden = forgot || reset;
-  $('#authForgot').hidden = !(mode === 'login' && S.config.passwordReset);
-  $('#authPw').autocomplete = signup || reset ? 'new-password' : 'current-password';
-  $('#authBtn').textContent = { signup: '가입하고 시작하기', forgot: '재설정 메일 보내기', reset: '비밀번호 바꾸기' }[mode] || '로그인';
-  $('#authBtn').hidden = false;
-  $('#authSwitch').textContent = signup ? '이미 계정이 있으신가요? 로그인' : forgot || reset ? '로그인으로 돌아가기' : '계정이 없으신가요? 가입하기';
-  $('#authErr').textContent = message;
-  let last = '';
-  try { last = localStorage.getItem(LAST_USER_KEY) || ''; } catch (e) {}
-  if (mode === 'login' && last && !$('#authUser').value) $('#authUser').value = last;
-  $('#authPw').value = ''; $('#authPw2').value = '';
-  (reset ? $('#authPw') : $('#authUser').value && mode === 'login' ? $('#authPw') : $('#authUser')).focus();
+  setAuthSlot({ mode, message, ok, rev: ++authRev });
 }
-// 재설정 메일을 보냈다는 안내 (가입 여부와 상관없이 같은 문구 — 가입 여부를 알아낼 수 없게)
-function showForgotSent() {
-  $('#authSub').textContent = '입력한 정보로 가입된 계정이 있으면 비밀번호 재설정 링크를 이메일로 보냈습니다. 메일이 안 보이면 스팸함도 확인하세요.';
-  $('#authSub').className = 'auth-ok';
-  $('#authSub').hidden = false;
-  $('#authUserWrap').hidden = true;
-  $('#authBtn').hidden = true;
-  $('#authErr').textContent = '';
-  $('#authSwitch').focus();
+// 이 기기에서 마지막으로 로그인한 아이디 (로그인 칸에 미리 넣는다)
+export function lastUsername() {
+  try { return localStorage.getItem(LAST_USER_KEY) || ''; } catch (e) { return ''; }
 }
-function authError(msg) {
-  $('#authErr').textContent = msg;
-  const card = $('#authForm');
-  card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
-}
+// 로그인 화면을 닫고 notes 화면을 그린다
 export function enterApp() {
   document.body.classList.remove('locked');
-  $('#auth').hidden = true;
+  setAuthSlot(null);
   render();
 }
+// 동기화 상태를 처음으로 (계정이 바뀔 때)
 export function resetSync() {
   clearTimeout(sync.timer); clearTimeout(sync.retry);
   Object.assign(sync, { notes: new Map(), order: '[]', groups: '[]', timer: null, busy: false, again: false, error: null, retry: null, snapshot: new Set(), offline: false });
@@ -141,6 +119,7 @@ export function sessionExpired() {
   reauthUserId = S.currentUser.id;
   showAuth('login', '로그인이 만료되었습니다. 다시 로그인하면 저장을 이어서 합니다.');
 }
+// 편집 · 동기화를 정리하고 로그아웃 → 로그인 화면
 export async function logout() {
   if (!(await leaveEdit())) return;
   try { await flushSync(); } catch (e) {
@@ -151,88 +130,40 @@ export async function logout() {
   await clearLocalCopy(S.currentUser && S.currentUser.id); // 이 기기에 저장해 둔 notes도 지운다
   S.currentUser = null; reauthUserId = null;
   S.notes = []; S.trash = []; S.groups = [];
-  cloud.queue.splice(0).forEach((u) => u.xhr && u.xhr.abort()); cloud.files = null; cloud.used = 0; // 파일 보관함 올리기 중단
+  resetCloud(); // 파일 보관함 올리기 중단
   closeModal();
   resetSync();
   Object.assign(state, { view: 'empty', selectedId: null, editing: false, isNew: false, edit: null, md: null, q: '' });
-  $('#noteList').innerHTML = ''; $('#main').innerHTML = '';
+  $('#noteList').innerHTML = ''; $('#main').innerHTML = ''; setMainSlot(null);
   showAuth('login');
 }
 
-// 비밀번호 찾기: 메일 요청
-async function submitForgot() {
-  const login = $('#authUser').value.trim();
-  if (!login) return authError('아이디 또는 이메일을 입력하세요.');
-  $('#authBtn').disabled = true;
-  try {
-    await api('POST', '/api/password-reset', { login });
-    showForgotSent();
-  } catch (err) {
-    authError(err.message || '요청하지 못했습니다.');
-  } finally { $('#authBtn').disabled = false; }
-}
-// 메일의 링크로 와서 새 비밀번호 정하기
-async function submitReset() {
-  const password = $('#authPw').value;
-  if (password.length < 8) return authError('비밀번호는 8자 이상으로 정하세요.');
-  if (password !== $('#authPw2').value) return authError('비밀번호 확인이 일치하지 않습니다.');
-  $('#authBtn').disabled = true;
-  try {
-    await api('POST', '/api/auth/reset-password', { newPassword: password, token: S.resetToken });
-    S.resetToken = null;
-    showAuth('login');
-    $('#authSub').textContent = '비밀번호를 바꿨습니다. 새 비밀번호로 로그인하세요.';
-    $('#authSub').className = 'auth-ok';
-    $('#authSub').hidden = false;
-  } catch (err) {
-    authError(err.message || '비밀번호를 바꾸지 못했습니다.');
-  } finally { $('#authBtn').disabled = false; }
-}
-
-$('#authForm').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  if (authMode === 'forgot') return submitForgot();
-  if (authMode === 'reset') return submitReset();
-  const signup = authMode === 'signup';
-  const username = $('#authUser').value.trim(), password = $('#authPw').value, rememberMe = $('#authRemember').checked;
-  const email = $('#authEmail').value.trim();
-  if (!username) return authError('아이디를 입력하세요.');
-  if (signup && !/^[\p{L}\p{N}_.-]{2,20}$/u.test(username)) return authError('아이디는 2~20자의 글자·숫자·_ . - 만 쓸 수 있습니다.');
-  if (signup && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return authError('이메일을 올바르게 입력하세요.');
-  if (!password) return authError('비밀번호를 입력하세요.');
-  if (signup && password.length < 8) return authError('비밀번호는 8자 이상으로 정하세요.');
-  if (signup && password !== $('#authPw2').value) return authError('비밀번호 확인이 일치하지 않습니다.');
-  $('#authBtn').disabled = true;
-  try {
-    // Better Auth: 가입은 이메일 가입 + username, 로그인은 username
-    const r = signup
-      ? await api('POST', '/api/auth/sign-up/email', { email, password, name: username, username, rememberMe })
-      : await api('POST', '/api/auth/sign-in/username', { username, password, rememberMe });
-    const user = toUser(r.user);
-    $('#authPw').value = ''; $('#authPw2').value = '';
-    if (reauthUserId && user.id === reauthUserId) { // 만료 후 같은 계정으로 다시 로그인: 화면 그대로 저장만 이어서
-      S.currentUser = user; reauthUserId = null;
-      enterApp();
-      doSync();
-      return;
-    }
-    reauthUserId = null;
-    await loadAccount(user);
-  } catch (err) {
-    authError(err.message || '로그인하지 못했습니다.');
-  } finally {
-    $('#authBtn').disabled = false;
+/* ---------- 로그인 화면(React)이 부르는 서버 요청 ----------
+   입력 확인 · 오류 표시는 화면이 하고, 서버와 계정 데이터는 여기서 다룬다. 실패하면 오류를 던진다 */
+// 로그인 · 가입 (Better Auth: 가입은 이메일 가입 + username, 로그인은 username) → 성공하면 notes를 불러와 앱 화면으로
+export async function signIn({ signup, username, password, email, rememberMe }) {
+  const r = signup
+    ? await api('POST', '/api/auth/sign-up/email', { email, password, name: username, username, rememberMe })
+    : await api('POST', '/api/auth/sign-in/username', { username, password, rememberMe });
+  const user = toUser(r.user);
+  if (reauthUserId && user.id === reauthUserId) { // 만료 후 같은 계정으로 다시 로그인: 화면 그대로 저장만 이어서
+    S.currentUser = user; reauthUserId = null;
+    enterApp();
+    doSync();
+    return;
   }
-});
-$('#authSwitch').addEventListener('click', () => {
-  $('#authEmail').value = '';
-  if (authMode !== 'forgot') $('#authUser').value = '';
+  reauthUserId = null;
+  await loadAccount(user);
+}
+// 비밀번호 찾기: 재설정 메일 요청 (가입 여부와 상관없이 같은 응답 — 화면도 같은 안내를 보인다)
+export async function requestPasswordReset(login) {
+  await api('POST', '/api/password-reset', { login });
+}
+// 메일의 링크로 와서 새 비밀번호 정하기 → 성공하면 로그인 화면에 안내
+export async function resetPassword(password) {
+  await api('POST', '/api/auth/reset-password', { newPassword: password, token: S.resetToken });
   S.resetToken = null;
-  showAuth(authMode === 'login' ? 'signup' : 'login');
-});
-$('#authForgot').addEventListener('click', () => {
-  const u = $('#authUser').value;
-  showAuth('forgot');
-  $('#authUser').value = u;
-  $('#authUser').focus();
-});
+  showAuth('login', '', '비밀번호를 바꿨습니다. 새 비밀번호로 로그인하세요.');
+}
+// 재설정 화면을 떠날 때 (로그인으로 돌아가기) 메일 링크의 토큰을 버린다
+export function clearResetToken() { S.resetToken = null; }

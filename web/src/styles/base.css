@@ -1,3 +1,10 @@
+/* ============================================================================
+ *  기본: 색 · 글꼴 변수, 밝은/어두운 테마, 공통 요소
+ * ============================================================================
+ *  :root의 --bg, --text, --accent(주황) … 를 모든 파일이 쓴다.
+ *  어두운 테마는 운영체제 설정 또는 html[data-theme="dark"] (core/theme.js가 바꿈).
+ *  A4 용지 색은 테마와 관계없이 sheet.css에서 종이 색으로 고정한다.
+ * ========================================================================== */
 :root {
   --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
   --mono: ui-monospace, "SFMono-Regular", Consolas, "D2Coding", monospace;

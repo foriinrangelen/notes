@@ -1,3 +1,12 @@
+/* ============================================================================
+ *  서버 API 호출
+ * ============================================================================
+ *  api(method, path, body)  같은 주소의 /api/* 를 부른다.
+ *    - 쓰기 요청에는 X-Requested-With: knotes 헤더를 붙인다 (서버의 CSRF 확인)
+ *    - 실패하면 { status, message }, 인터넷이 없으면 { offline: true }를 던진다
+ *  AUTH_ERRORS              Better Auth 오류 코드 → 한국어 안내
+ *  toUser(u)                서버 사용자 정보 → 화면에서 쓰는 모양 { id, username, displayName, image }
+ * ========================================================================== */
 /* ---------- 서버 통신 ---------- */
 // 같은 주소의 /api/* 로 요청. 실패하면 { status, message } 또는 { offline: true }를 던진다
 export async function api(method, path, body) {
