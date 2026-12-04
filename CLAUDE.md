@@ -73,6 +73,7 @@ notes/
 │  ├─ public/_headers         보안 헤더 + "/", "/index.html", "/sw.js" no-cache, "/assets/*" 1년 캐시
 │  └─ src/
 │     ├─ main.tsx             시작점: ① import './app/index.js'(notes 코드 실행) ② React 그리기
+│     ├─ features.ts          기능 켜고 끄기 (MARKET_ON = false: 중고거래 멈춤)
 │     ├─ App.tsx              BrowserRouter + navbar + 주소별 페이지 (/ notes, /market, /s/:token, 그 밖 → /)
 │     ├─ components/TopNav.tsx  위쪽 navbar (NavLink → aria-current)
 │     ├─ pages/NotesPage.tsx  빈 div에 notes 화면(.app)을 옮겨 보여 줌 (React 자식 넣지 말 것)
@@ -195,6 +196,7 @@ $env:CI = "true"; npm run deploy   # 타입 검사 → vite build → 운영 D1 
 - **React 감싸기 (2단계)**: `main.tsx`가 notes 코드(`app/index.js`)를 먼저 실행하고 React를 그린다. `App.tsx`가 `<Activity mode={notes면 visible, 아니면 hidden}><NotesPage/></Activity>`로 notes를 **항상 붙여 둔 채 숨기기만** 한다(편집 중 내용 · 편집 기록 · 커서 유지). `NotesPage`의 useEffect → `bridge.js` `showNotes(host)`(index.html의 `.app`을 host div로 appendChild, hidden 해제, resize 이벤트로 A4 크기 다시 맞춤), 정리 함수 → `hideNotes()`(이미지 선택 상자 · 색 고르기 · 오른쪽 클릭 메뉴 · 계정 메뉴 닫고 hidden). `.app`은 React가 만들지 않으므로 다시 만들어지지 않는다. 주소가 바뀔 때마다 `setCurrentPage()`가 `document.body.dataset.page`(notes | market | share)를 넣고, global-events.js가 notes가 아니면 notes 단축키(Enter, F5, ← → 등)를 쓰지 않는다. 공유 화면(/s/:token)은 React가 아무것도 그리지 않고 기존 코드(share-view.js)가 그린다.
 - **React로 옮기기 (④, 진행 중)**: 편집기 · 쪽 나눔 · 캐러셀 · 출력은 옮기지 않고, 창 · 메뉴 · 목록을 하나씩 `web/src/notes-ui/`로 옮긴다. 데이터의 주인은 그대로 기존 코드(`S`, `state`) — React는 읽고, 바꿀 때는 기존 함수(restoreNote 등)를 부른다. 연결은 **알림판 `app/ui/react-slots.js`**(import 없음, 자리 5개: modal · main · zoom · menu(⋯ `more` · 계정 `acct`) · auth): 기존 코드가 `openReactModal(kind, props)`(ui/modal.js) · `setMainSlot({kind, el, rev})` · `setZoomSlot(...)` · `setMenuSlot(...)`를 적으면 `NotesSlots`(App.tsx에 항상 있음)가 portal로 그린다. 창이 닫혀도 계속 돌아야 하는 것(파일 올리기 대기열)은 기존 코드에 두고 작은 알림(`subscribeCloud` · `getCloudRev`)으로 React에 알린다. `closeModal()` · `modalOpen()`은 React 창도 본다(Esc · F5 · 단축키 막기가 그대로 동작). 휴지통은 `renderTrash()`가 #main에 `#trashRoot`(`.react-slot` = display: contents)를 두고 rev를 올린다 → 기존 `render()`가 불리면 React가 다시 그림, `renderMain()`이 다른 화면으로 갈 때 자리를 내린다. React 컴포넌트는 기존 함수를 `legacy.ts`를 거쳐서만 쓴다. 클래스 이름을 기존과 같게 해서 CSS는 그대로. 옮긴 것: 창 5개 전부(버전 기록 · 공유 링크 · 파일 보관함 · 프로필 이미지 · 머리글/바닥글 — 예전 HTML 창 `#modal` · `openModal()` · `#cloudFile` · `#avatarFile`은 지움, 파일 입력은 각 창 안에), 휴지통 화면, 화면 크기 버튼(`#zoomSlot` 자리, 배율 계산 fit() · Ctrl+휠은 JS), 보기 막대 ⋯ 메뉴(`closeCtx()`가 오른쪽 클릭 메뉴와 함께 닫음, `ctxOpen()`), 계정 메뉴(`openAcctMenu()` · `acctMenuOpen()` · `closeAcctMenu()`, 항목은 기존 `onAcct(act)` 실행, 계정 버튼 자체는 JS 그대로 `updateAccount()`), 로그인 화면(`showAuth(mode, message, ok)` → auth 자리, rev가 key라 다시 부르면 입력 칸 처음부터. 입력 확인 · 오류 · 흔들기 · 로그인↔가입↔찾기 이동은 React, 서버 요청은 login.js `signIn` · `requestPasswordReset` · `resetPassword`, 성공하면 기존 코드가 `enterApp()`으로 화면을 내림. 예전 `#auth` · `#acctMenu` HTML은 지움). 머리글/바닥글 창의 Enter = 적용은 창이 직접 처리(global-events.js에서 뺌). 개발 모드는 StrictMode라 effect가 붙었다 떼었다 다시 붙는다 → "창이 살아 있나" ref는 붙을 때 true로 다시 넣을 것(프로필 창에서 겪음). React의 `autoFocus`는 div에 안 되므로 `ref={focusOnMount}`. 다음 후보: note 목록(가장 어려움, 이때 알림 붙은 저장소를 도입). 로그인 화면 시험은 admin을 로그아웃하지 않고 `import('/src/app/account/login.js')`로 `showAuth()` · `sessionExpired()`를 부르고, 로그인 · 재설정 요청은 fetch를 가로채 가짜 응답(성공이면 get-session의 admin user)으로 했다(쿠키가 바뀌지 않음).
 - **위쪽 navbar** (`components/TopNav.tsx`, `styles/nav.css`, 높이 `--nav-h` 44px → `.app` 높이 = 화면 − 44px): 로고(얼굴 사진 `logo.jpg`, 예전 문서 아이콘 대신 · /) · **NOTES**(사용자 요청으로 대문자, navbar에서만) · 중고거래 **+N 배지**(모든 키워드의 새 글 수 합 = `newCount`, 1분마다 갱신, notes 화면에 있어도 늘어남, 로그인 화면에서는 부르지 않음). React Router `NavLink`가 지금 링크에 `aria-current="page"` → 주황 밑줄. 로그인 화면(`body.locked`)에서는 숨기고 공유 화면에서는 그리지 않는다. 출력에는 안 나온다.
+- **중고거래 멈춤** (2026-12-04 사용자: "일단 스탑, 나중에 디벨롭할 때 다시 말할게"): `web/src/features.ts` `MARKET_ON = false` → navbar 링크 · +N 배지(1분마다 불러오기) 숨김, `/market`은 / 로 보냄. 코드(MarketPage · pages/market/)와 서버 PAGES의 '/market'은 그대로. 다시 켤 때는 true로만 바꾸면 된다.
 - **새 페이지 추가** = `App.tsx`의 `pageOf()` · `<Routes>` + `components/TopNav.tsx`의 `LINKS` + `pages/새페이지.tsx` + 서버 `src/index.ts` PAGES(그 주소로 바로 들어와도 index.html을 내보내게). `/market`은 화면까지 있고 데이터는 가짜 API(`market/api.ts` USE_MOCK)다. 사용자 결정(2026-12-04): 검색 화면이 아니라 **워커(Cron)가 키워드별로 자동 수집 → 화면은 API에서 읽어 자동 표시**, 키워드는 화면에서 추가/삭제(서버 저장), 숨기기(숨긴 글 공간 따로), 새 글 표시(기준 시각 seenAt도 서버 저장 — 피드를 열면 바로 저장해서 배지가 줄고, 화면의 NEW는 열기 전 기준으로 유지), 자동 새로 고침, 시각 + 몇 분 전, 카드/목록 보기, navbar 배지 +N, 글을 누르면 원문 판매글(예시 데이터는 그 사이트의 키워드 검색 결과). 서버를 만들면 `types.ts`의 주소 · 모양대로 구현하고 USE_MOCK = false (수집 전에 세 사이트 약관 · robots.txt 확인). 새 페이지는 React로 만든다 (CSS는 `.route-page` 틀, Tailwind는 쓴다면 preflight 끄고).
 
 핵심 요소:
@@ -248,9 +250,11 @@ $env:CI = "true"; npm run deploy   # 타입 검사 → vite build → 운영 D1 
 
 | PR #12 | 글자 크기 · 줄 간격을 키보드로 직접 입력 (Enter · Esc · ↑ ↓, ▾ 목록 유지), 줄 간격 범위 1.0~3.0, 여백 · 줄 간격 · 글자 크기 칸 새 디자인(알약 칸, 세 칸 모두 − / +), 새 note 줄 간격 기본값 1.7 → 1.3 |
 
-| `feature/paste-match-format` (커밋 전) | 붙여넣기가 붙여넣는 줄의 서식을 따름 (글만 있으면 글자만, 표 · 이미지는 구조만 남기고 크기 · 색 지움) |
+| PR #13 | 붙여넣기가 붙여넣는 줄의 서식을 따름 (글만 있으면 글자만, 표 · 이미지는 구조만 남기고 크기 · 색 지움) |
 
-PR #12(2026-12-04 배포)까지 운영에 배포됨.
+| `chore/pause-market` (커밋 전) | 중고거래 멈춤: `features.ts` MARKET_ON = false (navbar 링크 · 배지 숨김, /market → /) |
+
+PR #13(2026-12-04 배포)까지 운영에 배포됨.
 프론트 전환 계획(사용자와 합의, 2026-12-04): ① Vite로 파일 나누기(완료) → ② React 19 + React Router 도입, notes 화면은 감싸서 `/`(완료, 커밋 전) → ③ `/market` 중고거래 검색 페이지(TanStack Query + 서버 `/api/market/*`, 사이트 약관 · robots.txt 먼저 확인) → ④ notes의 창 · 목록을 차례로 React로(시작함, ③ 서버는 사용자가 "우선 놔두라"고 해서 뒤로 미룸, 사이트는 당근 · 중고나라 · 번개장터 세 곳만). 편집기는 직접 만든 지금 코드를 유지(Tiptap · Lexical 쓰지 않음), CSS도 지금 그대로(Tailwind는 쓴다면 초기화 끄고 새 화면에만).
 
 ## 11. 남은 일 · 보류 목록 (사용자가 시키면, 2026-12-04 정리)
@@ -259,7 +263,7 @@ PR #12(2026-12-04 배포)까지 운영에 배포됨.
 - 커밋 → 푸시 + PR은 한 번에(사용자: "푸쉬와 pr은 한번에 하자 나중에") → 머지 → 배포. 배포하면 운영 화면이 Vite · React 버전으로 바뀌고 서비스 워커가 v3 → v4.
 
 **B. 진행 중인 계획**
-- ③ `/market` 서버: 세 사이트(당근 · 중고나라 · 번개장터만) 약관 · robots.txt 확인 → D1 테이블 + `/api/market/*`(`types.ts`대로) → `USE_MOCK = false` → Cron 수집기(요청 50개/회 한도 → 키워드 약 16개). 사용자가 "우선 놔두라"고 함.
+- ③ `/market` 서버 (**화면도 지금 멈춤**, `features.ts` MARKET_ON = false — 사용자가 다시 말할 때까지): 세 사이트(당근 · 중고나라 · 번개장터만) 약관 · robots.txt 확인 → D1 테이블 + `/api/market/*`(`types.ts`대로) → `USE_MOCK = false` → Cron 수집기(요청 50개/회 한도 → 키워드 약 16개). 사용자가 "우선 놔두라"고 함.
 - ④ React로 옮기기 다음 후보: note 목록(알림 붙은 저장소 도입). 창 · 휴지통 · 화면 크기 버튼 · ⋯ 메뉴 · 계정 메뉴 · 로그인 화면은 끝남.
 
 **C. 사용자가 고르기만 하면 되는 것**
