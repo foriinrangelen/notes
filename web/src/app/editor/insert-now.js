@@ -17,6 +17,7 @@ const nowStamp = () => {
 // 지금 시각을 커서 자리에 넣기 (제목 칸 · 입력 칸 · 본문)
 export function insertNow() {
   const text = nowStamp(), ae = document.activeElement;
+  if (ae && ae.classList.contains('tb-num')) return; // 글자 크기 · 줄 간격 칸에는 넣지 않는다
   const field = ae && (ae.tagName === 'TEXTAREA' || (ae.tagName === 'INPUT' && /^(text|search)$/.test(ae.type)));
   if (field || (ae && ae.id === 'edTitle')) { // 입력 칸 · 제목: 그 자리에 넣는다 (input 이벤트가 나서 미리보기도 바뀐다)
     if (!document.execCommand('insertText', false, text) && field) {

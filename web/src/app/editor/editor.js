@@ -12,7 +12,7 @@
 import { $, state } from '../core/base.js';
 import { sanitizeHtml } from '../lib/sanitize.js';
 import { current } from '../core/helpers.js';
-import { lineHeightOf, pageVars } from '../page/page-settings.js';
+import { LINE_HEIGHTS, MARGIN_ORDER, lhText, lineHeightOf, pageVars } from '../page/page-settings.js';
 import { updatePreview } from './edit-layout.js';
 
 /* ---------- Editor ---------- */
@@ -30,10 +30,20 @@ export function pageMeta(p) { return ({ header: (p && p.header) || '', footer: p
 export function sameMeta(a, b) { return a.header === b.header && a.footer === b.footer && a.pageNum === b.pageNum; }
 // 편집 본문이 화면에 있는지
 export function editorOpen() { return !!$('#edBody'); }
-// 막대의 여백 · 줄 간격 고르기를 지금 문서 값에 맞춘다
+// 막대의 여백 · 줄 간격 칸을 지금 문서 값에 맞춘다 (끝 값이면 − / + 버튼을 끈다)
 export function syncPageControls() {
-  if ($('#marginSel')) $('#marginSel').value = (state.edit && state.edit.margin) || 'normal';
-  if ($('#lhSel')) $('#lhSel').value = String(lineHeightOf(state.edit));
+  const margin = (state.edit && state.edit.margin) || 'normal', mi = MARGIN_ORDER.indexOf(margin);
+  if ($('#marginSel')) $('#marginSel').value = margin;
+  const lh = lineHeightOf(state.edit), inp = $('#lhInp');
+  if ($('#lhSel')) $('#lhSel').value = LINE_HEIGHTS.includes(lh) ? String(lh) : '';
+  if (inp && document.activeElement !== inp) inp.value = lhText(lh); // 직접 입력 칸 (치는 중이면 건드리지 않는다)
+  stepOff('marginDown', mi <= 0); stepOff('marginUp', mi >= MARGIN_ORDER.length - 1);
+  stepOff('lhDown', lh <= LINE_HEIGHTS[0]); stepOff('lhUp', lh >= LINE_HEIGHTS[LINE_HEIGHTS.length - 1]);
+}
+// 막대의 − / + 버튼 끄기 · 켜기 (data-fmt 이름으로)
+export function stepOff(cmd, off) {
+  const b = document.querySelector(`#fmtbar [data-fmt="${cmd}"]`);
+  if (b) b.disabled = off;
 }
 // 여백·줄 간격·머리글을 바꾸면 편집 용지에 바로 반영하고 쪽 나눔을 다시 계산한다 (저장은 Ctrl+S / 저장 버튼)
 export function changePageSetting(patch) {
@@ -42,6 +52,7 @@ export function changePageSetting(patch) {
   if (paper) paper.setAttribute('style', pageVars(state.edit));
   updateEdHead();
   updatePreview();
+  syncPageControls();
   if ($('#edBody')) $('#edBody').focus({ preventScroll: true });
 }
 // 서식 편집 용지 위쪽 여백에 머리글을 미리 보여 준다

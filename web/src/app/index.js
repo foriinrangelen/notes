@@ -37,6 +37,7 @@ import './editor/history.js';
 import './editor/quick-input.js';
 import './editor/table-bar.js';
 import './editor/font-size.js';
+import './editor/size-input.js';
 import './editor/insert-image.js';
 import './editor/table.js';
 import './notes/actions.js';

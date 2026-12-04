@@ -35,10 +35,11 @@ export function applyFontSize(pt) {
   document.execCommand('fontSize', false, '7');
   afterEdit();
 }
-// 커서 위치의 글자 크기(pt)
+// 커서 위치의 글자 크기(pt). 본문에 커서가 없으면 마지막으로 기억한 커서 자리(S.savedRange)
 export function currentPt() {
   const s = getSelection(), b = $('#edBody');
   let n = s.rangeCount ? s.anchorNode : null;
+  if ((!n || !b || !b.contains(n)) && S.savedRange) n = S.savedRange.startContainer; // 막대의 글자 크기 칸 등에 초점이 있으면 마지막 커서 자리
   if (n && n.nodeType === 3) n = n.parentNode;
   if (!n || !b || !b.contains(n)) return null;
   return Math.round(parseFloat(getComputedStyle(n).fontSize) * 0.75 * 2) / 2;

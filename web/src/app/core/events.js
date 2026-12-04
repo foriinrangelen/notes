@@ -27,7 +27,6 @@ import { openPageSetup, setupEditorDom } from '../page/page-setup-dialog.js';
 import { afterEdit, schedulePreview } from '../editor/edit-layout.js';
 import { histFlush, histGo, histLater, histPush } from '../editor/history.js';
 import { autoHeading } from '../editor/quick-input.js';
-import { applyFontSize } from '../editor/font-size.js';
 import { insertImageFile } from '../editor/insert-image.js';
 import { onFmt } from '../editor/table.js';
 import { cancelEdit, caretInSheet, goView, leaveEdit, newNote, saveEdit, select, startEdit } from '../notes/actions.js';
@@ -189,8 +188,7 @@ main.addEventListener('click', (e) => {
   })[a.dataset.act]?.();
 });
 main.addEventListener('change', (e) => {
-  if (e.target.id === 'sizeSel') applyFontSize(parseFloat(e.target.value));
-  if (e.target.id === 'marginSel' || e.target.id === 'lhSel') changePageSetting(e.target.id === 'marginSel' ? { margin: e.target.value } : { lineHeight: parseFloat(e.target.value) });
+  if (e.target.id === 'marginSel') changePageSetting({ margin: e.target.value }); // 글자 크기 · 줄 간격은 editor/size-input.js
 });
 main.addEventListener('input', (e) => {
   if (e.target.closest && e.target.closest('#edBody, #edTitle')) {
