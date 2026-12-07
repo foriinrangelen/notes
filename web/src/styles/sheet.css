@@ -115,9 +115,10 @@ body.col-resizing, body.col-resizing * { cursor: col-resize !important; user-sel
 .paper-flow .doc-meta {
   font-size: 8.5pt; color: #6a7079; padding-bottom: 3mm; border-bottom: .75pt solid #1d1f23; margin-bottom: 6mm;
 }
-.paper-flow h2 { font-size: 15pt; line-height: 1.35; padding-top: 3mm; margin-bottom: 2mm; }
-.paper-flow h3 { font-size: 12.5pt; line-height: 1.4; padding-top: 2mm; margin-bottom: 1.5mm; }
-.paper-flow h4 { font-size: 11pt; padding-top: 1.5mm; margin-bottom: 1mm; }
+/* 제목 위 여백(padding-top)은 2026-12-08 사용자 요청으로 없앰: `# `으로 제목이 되는 순간 글자가 아래로 튀었다 */
+.paper-flow h2 { font-size: 15pt; line-height: 1.35; margin-bottom: 2mm; }
+.paper-flow h3 { font-size: 12.5pt; line-height: 1.4; margin-bottom: 1.5mm; }
+.paper-flow h4 { font-size: 11pt; margin-bottom: 1mm; }
 .paper-flow ul, .paper-flow ol { padding-left: 6mm; }
 .paper-flow li { margin: 0 0 .8mm; }
 .paper-flow li > ul, .paper-flow li > ol { margin: .8mm 0 0; }
@@ -131,6 +132,35 @@ body.col-resizing, body.col-resizing * { cursor: col-resize !important; user-sel
   background: #f6f7f9; border: .5pt solid #e3e5e8; border-radius: 1.5mm; padding: 3mm 4mm;
   white-space: pre-wrap; word-break: break-all; font: 8.5pt/1.55 var(--mono);
 }
+/* 코드 칸 언어 이름 (오른쪽 위 여백 안) · 글자 색 (lib/highlight.js). 색만 바꾼다: 굵기가 바뀌면 쪽 나눔이 달라진다 */
+.paper-flow pre[data-lang] { position: relative; }
+.paper-flow pre[data-lang]::before {
+  position: absolute; top: .6mm; right: 2mm; font: 600 6pt/1.4 system-ui, sans-serif;
+  color: #9aa0a8; letter-spacing: .02em; pointer-events: none; user-select: none;
+}
+/* 커서 줄 회색 바탕 (notes-ui/CurrentLine.tsx): #editPaper 맨 끝에 붙어 글자와 함께 스크롤된다. multiply라 글자 위에 겹쳐도 글자는 그대로 보임 */
+.current-line { position: absolute; pointer-events: none; background: #f1f2f4; mix-blend-mode: multiply; border-radius: 4px; }
+/* 검색어 강조 (view/search-hits.js): 보기 화면에만, 출력(#printRoot)은 따로 그려서 나오지 않는다 */
+.sheet mark.hit { background: #ffe27a; color: inherit; border-radius: 1px; box-shadow: 0 0 0 .3mm #ffe27a; }
+/* 코드 칸 복사 버튼 (notes-ui/CodeCopy.tsx): 마우스를 올린 코드 칸 오른쪽 위에 뜬다 (언어 이름 위를 덮음) */
+.code-copy {
+  position: fixed; z-index: 195; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px;
+  border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--muted);
+  font-size: 12px; font-weight: 600; box-shadow: 0 1px 4px rgba(16, 24, 40, .1); cursor: pointer;
+}
+.code-copy:hover { color: var(--text); border-color: #c9cdd2; }
+.code-copy.done { color: #0a7a3e; border-color: #9fd3b4; }
+.paper-flow pre[data-lang="bash"]::before { content: 'Bash'; }
+.paper-flow pre[data-lang="ts"]::before { content: 'TypeScript'; }
+.paper-flow pre .tk-c { color: #8a919a; }  /* 주석 */
+.paper-flow pre .tk-s { color: #0a7a3e; }  /* 문자열 */
+.paper-flow pre .tk-n { color: #b35900; }  /* 숫자 */
+.paper-flow pre .tk-k { color: #a2268d; }  /* 키워드 */
+.paper-flow pre .tk-t { color: #0b6e99; }  /* 타입 */
+.paper-flow pre .tk-f { color: #2f55c7; }  /* 함수 · 명령 */
+.paper-flow pre .tk-v { color: #b23c17; }  /* 변수 $X */
+.paper-flow pre .tk-o { color: #0b6e99; }  /* 옵션 --x */
+.paper-flow pre .tk-d { color: #b35900; }  /* 데코레이터 @x */
 .paper-flow blockquote { border-left: .8mm solid #f6821f; padding: .5mm 0 .5mm 4mm; color: #5f6670; }
 .paper-flow hr { border: 0; border-top: .5pt solid #c9cdd2; height: 0; padding-top: 1mm; margin-bottom: 4mm; }
 .paper-flow a { color: #0051c3; }

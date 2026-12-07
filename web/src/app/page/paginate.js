@@ -14,6 +14,7 @@
 import { S } from '../core/store.js';
 import { $, mobile } from '../core/base.js';
 import { fragment } from '../lib/sanitize.js';
+import { highlightCode } from '../lib/highlight.js';
 import { esc } from '../core/helpers.js';
 import { outerH } from './measure.js';
 import { pageVars } from './page-settings.js';
@@ -28,6 +29,7 @@ export function paginate(html, firstTitle = false, page = {}) {
   S.PAGE_H = $('#measureH').getBoundingClientRect().height;
   measure.classList.toggle('first-title', firstTitle); // 빈 문서는 첫 줄이 제목 크기라 높이도 그대로 잰다
   measure.innerHTML = html;
+  measure.querySelectorAll(':scope > pre[data-lang]').forEach((pre) => { pre.innerHTML = highlightCode(pre.textContent, pre.dataset.lang); }); // 코드 칸 글자 색 (색만이라 높이는 같다)
   const base = measure.getBoundingClientRect().top;
   const Y = (el) => el.getBoundingClientRect().top - base;
   const pageH = S.PAGE_H - 2;
@@ -69,6 +71,8 @@ export function paginate(html, firstTitle = false, page = {}) {
     const probe = el.cloneNode(false);
     measure.appendChild(probe);
     const heightOf = (arr) => { probe.textContent = arr.join('\n') || ' '; return probe.getBoundingClientRect().height + mb; };
+    const code = el.textContent;
+    const piece = (arr) => { const c = probe.cloneNode(false); c.innerHTML = highlightCode(arr.join('\n') || ' ', el.dataset.lang); c.dataset.code = code; return c; }; // 나눈 조각도 색칠, 복사 버튼은 원래 코드 전체를 복사 (notes-ui/CodeCopy.tsx)
     let i = 0;
     while (i < lines.length) {
       if (heightOf(lines.slice(i, i + 1)) > room() && cur.length) flush(true);
@@ -76,7 +80,7 @@ export function paginate(html, firstTitle = false, page = {}) {
       while (i + n < lines.length && heightOf(lines.slice(i, i + n + 1)) <= room()) n++;
       const cy = i ? y0 + heightOf(lines.slice(0, i)) - mb - padB : y0;
       const h = heightOf(lines.slice(i, i + n));
-      add(probe.cloneNode(true), h, cy, i ? { sub: -1 } : src); // 코드 블록 중간에서 이어지는 장은 브라우저가 나눈다
+      add(piece(lines.slice(i, i + n)), h, cy, i ? { sub: -1 } : src); // 코드 블록 중간에서 이어지는 장은 브라우저가 나눈다
       i += n;
       if (i < lines.length) flush(false);
     }

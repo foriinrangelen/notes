@@ -9,12 +9,14 @@
  *  - 표 · 이미지가 들어 있으면: 내용이 사라지지 않게 구조(표 · 이미지 · 목록 · 링크)는 남기고
  *    글자 크기 · 글자색 · 형광펜만 지워서 붙인다 (sanitizeHtml을 거친 뒤).
  *  - 이미지 파일(스크린샷 등)은 기존처럼 이미지로 넣는다 (insert-image.js).
+ *  - 코드 칸 안이면 서식 없이 글자 그대로 넣는다 (code-block.js pasteIntoCode).
  *  주의: 코드로 본문을 바꾸므로 histFlush() 후 넣고 afterEdit()를 부른다 (편집 기록 한 단계).
  * ========================================================================== */
 import { fragment, sanitizeHtml } from '../lib/sanitize.js';
 import { afterEdit } from './edit-layout.js';
 import { histFlush } from './history.js';
 import { insertImageFile } from './insert-image.js';
+import { pasteIntoCode } from './code-block.js';
 
 // 표 · 이미지처럼 글자만으로는 옮길 수 없는 내용이 있는지
 const RICH = /<(table|img)\b/i;
@@ -38,6 +40,7 @@ export function pasteClipboard(cd) {
   const files = [...cd.files].filter((f) => f.type.startsWith('image/'));
   if (files.length) { files.forEach(insertImageFile); return; }
   const html = cd.getData('text/html'), text = cd.getData('text/plain');
+  if (text && pasteIntoCode(text)) return; // 코드 칸 안: 글자 그대로 (editor/code-block.js)
   histFlush();
   if (html && RICH.test(html)) {
     document.execCommand('insertHTML', false, plainStyles(sanitizeHtml(html, false)));

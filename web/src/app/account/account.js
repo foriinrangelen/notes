@@ -101,6 +101,7 @@ export function updateStatus() {
   else if (sync.error) { cls = 'err'; txt = '저장 실패'; tip = sync.error + ' 연결이 돌아오면 자동으로 다시 저장합니다.'; }
   else if (state.editing && state.isNew) { cls = 'warn'; txt = '저장 전'; tip = '아직 저장하지 않은 새 문서입니다 (Ctrl+S).'; }
   else if (state.editing && dirty()) { cls = 'warn'; txt = '변경 사항 있음'; tip = '저장하지 않은 변경이 있습니다 (Ctrl+S).'; }
+  else if (n && sync.hold && sync.hold.has(n.id)) { cls = 'warn'; txt = '저장 대기 · 충돌 확인'; tip = '다른 기기에서 먼저 고친 note입니다. 창에서 어떻게 저장할지 골라 주세요.'; }
   else if (sync.busy || sync.timer) { cls = 'warn'; txt = '저장 중…'; tip = '서버에 저장하고 있습니다.'; }
   else if (n) { txt = state.editing ? '변경 없음' : '저장됨 · ' + rel(n.updatedAt); tip = '계정에 저장되어 있습니다. 마지막 저장: ' + new Date(n.updatedAt).toLocaleString('ko-KR'); }
   el.className = 'status' + (cls ? ' ' + cls : '');
