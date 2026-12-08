@@ -264,10 +264,10 @@ $env:CI = "true"; npm run deploy   # 타입 검사 → vite build → 운영 D1 
 
 | PR #16 | Ctrl+A = 커서가 있는 줄(블록)만 선택 → 한 번 더 전체 (`editor/select-block.js`, 노션식) |
 
-| `chore/remove-market` | 중고거래 페이지 전부 삭제(MarketPage · pages/market/ · features.ts · market.css · public/logos/ · navbar 배지 · 서버 PAGES '/market'), TanStack Query 제거 |
+| PR #17 | 중고거래 페이지 전부 삭제(MarketPage · pages/market/ · features.ts · market.css · public/logos/ · navbar 배지 · 서버 PAGES '/market'), TanStack Query 제거 |
 | PR #1 · #2 (Dependabot) | GitHub Actions `actions/checkout` · `actions/setup-node` v4 → v7 |
 
-PR #16(2026-12-09 배포)까지 운영에 배포됨.
+PR #17(중고거래 삭제) · Dependabot #1 · #2까지 2026-12-09 운영에 배포됨.
 프론트 전환 계획(사용자와 합의, 2026-12-04): ① Vite로 파일 나누기(완료) → ② React 19 + React Router 도입, notes 화면은 감싸서 `/`(완료, 커밋 전) → ④ notes의 창 · 목록을 차례로 React로(시작함). (③ `/market` 중고거래 페이지는 2026-12-09 사용자 요청으로 **전부 삭제** — 당근 · 번개장터 약관이 크롤러 수집을 금지하고 중고나라도 정보 복제를 금지해서 자동 수집이 어려웠다. 다시 만들자고 하면 이 점부터 말할 것.) 편집기는 직접 만든 지금 코드를 유지(Tiptap · Lexical 쓰지 않음), CSS도 지금 그대로(Tailwind는 쓴다면 초기화 끄고 새 화면에만).
 
 ## 11. 남은 일 · 보류 목록 (사용자가 시키면, 2026-12-04 정리)
