@@ -140,6 +140,7 @@ function renderHelp() {
           <tr><td><code>&#96;&#96;&#96;</code> + <kbd>Enter</kbd></td><td>코드 칸 (<code>&#96;&#96;&#96;bash</code> · <code>&#96;&#96;&#96;ts</code>면 색칠)</td></tr>
           <tr><td><kbd>Esc</kbd></td><td>편집 취소 · 창 닫기</td></tr>
           <tr><td><kbd>Delete</kbd></td><td>목록에서 고른 note를 휴지통으로</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>A</kbd></td><td>편집 중: 커서가 있는 줄(문단 · 제목 · 목록 한 칸 · 코드 칸 · 표 한 칸)만 선택. 한 번 더 누르면 전체 선택</td></tr>
           <tr><td><kbd>Ctrl</kbd>+<kbd>P</kbd></td><td>출력</td></tr>
           <tr><td><kbd>Ctrl</kbd>+<kbd>B</kbd> / <kbd>I</kbd> / <kbd>U</kbd></td><td>굵게 / 기울임 / 밑줄</td></tr>
           <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>&lt;</kbd> <kbd>&gt;</kbd></td><td>글자 작게 / 크게</td></tr>
