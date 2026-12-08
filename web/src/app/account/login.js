@@ -17,6 +17,7 @@ import { $, state } from '../core/base.js';
 import { clearLocalData, fixGroupRefs, readLocalData, sanitizeGroup, sanitizeNote } from '../data/storage.js';
 import { api, toUser } from '../data/api.js';
 import { doSync, markSynced, persist, sync } from '../data/sync.js';
+import { clearDraft, offerDraft } from '../notes/draft-save.js';
 import { clearLocalCopy, mergeOffline, saveLocalSoon } from '../data/offline.js';
 import { closeAcctMenu } from './account.js';
 import { render } from '../view/render.js';
@@ -56,7 +57,7 @@ export function enterApp() {
 // 동기화 상태를 처음으로 (계정이 바뀔 때)
 export function resetSync() {
   clearTimeout(sync.timer); clearTimeout(sync.retry);
-  Object.assign(sync, { notes: new Map(), order: '[]', groups: '[]', timer: null, busy: false, again: false, error: null, retry: null, snapshot: new Set(), offline: false });
+  Object.assign(sync, { notes: new Map(), order: '[]', groups: '[]', timer: null, busy: false, again: false, error: null, retry: null, snapshot: new Set(), offline: false, hold: new Set(), force: new Map() });
 }
 // 서버에서 내 note를 받아 화면을 연다. 시작하면 마지막으로 편집한 note를 보여준다
 export async function loadAccount(user) {
@@ -80,6 +81,7 @@ export async function loadAccount(user) {
   enterApp();
   if (merged || purged) persist(); else saveLocalSoon();
   if (merged) toast('오프라인에서 고친 내용을 계정에 저장합니다.');
+  await offerDraft(); // 저장 안 한 편집이 남아 있으면 되살릴지 (notes/draft-save.js)
   await offerLocalImport();
 }
 // 계정이 생기기 전에 이 브라우저에만 저장해 둔 note가 있으면 계정으로 옮길지 묻는다
@@ -128,6 +130,7 @@ export async function logout() {
   }
   try { await api('POST', '/api/auth/sign-out', {}); } catch (e) {}
   await clearLocalCopy(S.currentUser && S.currentUser.id); // 이 기기에 저장해 둔 notes도 지운다
+  clearDraft();
   S.currentUser = null; reauthUserId = null;
   S.notes = []; S.trash = []; S.groups = [];
   resetCloud(); // 파일 보관함 올리기 중단

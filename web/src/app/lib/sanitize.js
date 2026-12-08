@@ -10,8 +10,10 @@
  *
  *  주의: 편집기에 새 서식을 추가하면 여기서도 그 태그 · 스타일을 허용해야 저장된다.
  *        data-pgbreak 같은 화면용 표시는 일부러 남기지 않는다 (저장되면 안 됨).
+ *        코드 칸(PRE)은 글자만 남기고(색 span 버림) data-lang(bash · ts)만 둔다. 끝의 줄바꿈은 지운다.
  * ========================================================================== */
 import { toPt } from '../core/base.js';
+import { codeLangOf } from './highlight.js';
 
 /* ---------- HTML sanitizer ---------- */
 const DROP = /^(SCRIPT|STYLE|IFRAME|OBJECT|EMBED|LINK|META|TITLE|NOSCRIPT|TEMPLATE|SVG|MATH|FORM|INPUT|BUTTON|SELECT|TEXTAREA|CANVAS|VIDEO|AUDIO|HEAD)$/;
@@ -81,6 +83,10 @@ function cleanNode(node, dst, inPre) {
     if (pct) el.style.width = pct + '%';
   }
   if (tag === 'OL') { const s = parseInt(node.getAttribute('start'), 10); if (s > 1) el.setAttribute('start', s); }
+  if (tag === 'PRE') { // 코드 칸 언어 (bash · ts만). 다른 곳에서 붙여넣은 class="language-…"도 알아본다
+    const lang = codeLangOf(node.getAttribute('data-lang')) || codeLangOf((/\b(?:language|lang)-([\w+#.-]+)/.exec(node.className + ' ' + ((node.querySelector('code') || {}).className || '')) || [])[1]);
+    if (lang) el.setAttribute('data-lang', lang);
+  }
   // 표 열 너비: <colgroup>은 표 바로 아래에서만, <col>은 width:N%만 남긴다
   if (tag === 'COLGROUP' && dst.tagName !== 'TABLE') return;
   if (tag === 'COL') {
@@ -124,6 +130,7 @@ function cleanNode(node, dst, inPre) {
   }
   if (tag === 'COLGROUP') { for (const c of node.children) if (c.tagName === 'COL') cleanNode(c, el, false); dst.appendChild(el); return; }
   if (!/^(IMG|HR|BR)$/.test(tag)) cleanChildren(node, el, tag === 'PRE');
+  if (tag === 'PRE' && /\n$/.test(el.textContent)) el.textContent = el.textContent.replace(/\n+$/, ''); // 편집 중 끝 표시 "\n"은 저장하지 않는다 (editor/code-block.js)
   dst.appendChild(el);
 }
 // 최상위에 떠 있는 글자와 인라인 요소를 문단으로 감싼다 (쪽 나눔은 블록 단위로 계산하므로)

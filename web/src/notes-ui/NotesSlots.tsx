@@ -7,6 +7,8 @@
  *    zoom 자리  → 보기 · 편집 화면의 빈 자리(#zoomSlot)에 [− 100% +]
  *    menu 자리  → document.body에 ⋯ 메뉴 · 계정 메뉴
  *    auth 자리  → document.body에 로그인 화면 (key = rev: 기존 코드가 다시 띄우면 입력 칸 처음부터)
+ *    (자리 없음) → 코드 칸 복사 버튼 CodeCopy: 항상 붙어 있고 마우스가 올라간 코드 칸을 스스로 찾는다
+ *    (자리 없음) → 커서 줄 회색 바탕 CurrentLine: 편집 중 커서가 있는 블록을 스스로 찾는다
  *  둘 다 createPortal: React 트리는 App 안에 있지만 실제 DOM은 그 자리에 놓인다.
  *
  *  React로 창 · 화면을 하나 더 옮길 때
@@ -26,6 +28,8 @@ import ZoomControl from './ZoomControl';
 import MoreMenu from './MoreMenu';
 import AcctMenu from './AcctMenu';
 import AuthScreen from './AuthScreen';
+import CodeCopy from './CodeCopy';
+import CurrentLine from './CurrentLine';
 
 export default function NotesSlots() {
   const { modal, main, zoom, menu, auth } = useSyncExternalStore(subscribeSlots, getSlots);
@@ -37,6 +41,8 @@ export default function NotesSlots() {
       {menu?.kind === 'more' && createPortal(<MoreMenu slot={menu} />, document.body)}
       {menu?.kind === 'acct' && createPortal(<AcctMenu slot={menu} />, document.body)}
       {auth && createPortal(<AuthScreen key={auth.rev} slot={auth} />, document.body)}
+      <CodeCopy />
+      <CurrentLine />
     </>
   );
 }

@@ -9,6 +9,7 @@
  *  clearLocalCopy() 로그아웃할 때 지운다
  *  화면 파일(HTML · JS · CSS) 캐시는 여기가 아니라 서비스 워커(public/sw.js)가 맡는다.
  * ========================================================================== */
+import { offerDraft } from '../notes/draft-save.js';
 import { S } from '../core/store.js';
 import { state } from '../core/base.js';
 import { fixGroupRefs, sanitizeGroup, sanitizeNote } from './storage.js';
@@ -99,6 +100,7 @@ export async function bootOffline(message) {
   enterApp();
   toast('오프라인입니다. 이 기기에 저장된 notes로 열었습니다. 연결되면 자동으로 저장합니다.');
   sync.retry = setTimeout(doSync, 15000);
+  offerDraft(); // 저장 안 한 편집이 남아 있으면 되살릴지 (notes/draft-save.js)
 }
 
 // 온라인으로 열었는데 이 기기에 아직 계정에 저장 못 한 변경이 남아 있으면 합친다. 합친 게 있으면 true
@@ -118,6 +120,10 @@ export async function mergeOffline(userId) {
     if (synced.get(n.id) === noteKey(n)) continue;              // 이 기기에서 안 바뀜
     const s = server.get(n.id);
     if (!s) { if (!synced.has(n.id)) put(n); continue; }        // 새로 만든 것만 추가 (서버에서 지운 것은 그대로 둔다)
+    let baseAt; try { baseAt = JSON.parse(synced.get(n.id))[6]; } catch (e) { baseAt = undefined; }
+    if (typeof baseAt === 'number' && s.updatedAt !== baseAt && (s.title !== n.title || s.html !== n.html)) { // 양쪽 다 고침: 서버가 충돌로 돌려주게 해서 묻는다 (notes/conflict.js)
+      put(n); sync.force.set(n.id, baseAt); continue;
+    }
     if (n.updatedAt >= s.updatedAt || (n.deletedAt || 0) > (s.deletedAt || 0)) put(n);
   }
   const localIds = new Set(local.map((n) => n.id));

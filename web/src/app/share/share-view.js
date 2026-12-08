@@ -120,7 +120,7 @@ export function importNotes(file) {
 // 확인/입력 창. input이면 입력값(취소 시 null), 아니면 true/false로 끝난다
 let dlgResolve = null;
 // 확인/입력 창 열기. await 하면 확인 true · 취소 false (input이면 입력값 · 취소 null)
-export function ask({ message, input = false, value = '', ok = '확인', danger = false, maxLength = 500, type = 'text' }) {
+export function ask({ message, input = false, value = '', ok = '확인', cancel = '취소', danger = false, maxLength = 500, type = 'text' }) {
   if (dlgResolve) dlgResolve(input ? null : false);
   const wrap = $('#dlg'), inp = $('#dlgInput'), okBtn = wrap.querySelector('[data-dlg="ok"]');
   $('#dlgMsg').textContent = message;
@@ -129,6 +129,7 @@ export function ask({ message, input = false, value = '', ok = '확인', danger 
   inp.value = value;
   inp.maxLength = maxLength;
   okBtn.textContent = ok;
+  wrap.querySelector('[data-dlg="cancel"]').textContent = cancel; // 취소 버튼 글자 (기본 "취소")
   okBtn.classList.toggle('danger-btn', danger);
   const prevFocus = document.activeElement;
   wrap.hidden = false;

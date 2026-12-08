@@ -25,8 +25,10 @@ import { changePageSetting } from '../editor/editor.js';
 import { openPageSetup, setupEditorDom } from '../page/page-setup-dialog.js';
 import { schedulePreview } from '../editor/edit-layout.js';
 import { histFlush, histGo, histLater, histPush } from '../editor/history.js';
-import { autoHeading } from '../editor/quick-input.js';
+import { autoHeading, headingEnter } from '../editor/quick-input.js';
+import { codeBeforeInput, codeInput } from '../editor/code-block.js';
 import { pasteClipboard } from '../editor/paste.js';
+import { refreshHits } from '../view/search-hits.js';
 import { onFmt } from '../editor/table.js';
 import { cancelEdit, caretInSheet, goView, leaveEdit, newNote, saveEdit, select, startEdit } from '../notes/actions.js';
 import { removeNote } from '../notes/trash.js';
@@ -36,7 +38,7 @@ import { openShare } from '../share/share-link.js';
 
 /* ---------- Events ---------- */
 $('#newBtn').addEventListener('click', () => newNote());
-$('#search').addEventListener('input', (e) => { state.q = e.target.value.trim(); renderSidebar(); });
+$('#search').addEventListener('input', (e) => { state.q = e.target.value.trim(); renderSidebar(); refreshHits(); }); // refreshHits: 보기 화면의 찾은 말 강조
 const noteList = $('#noteList');
 noteList.addEventListener('click', (e) => {
   if (suppressClick) return; // 드래그를 끝낸 직후의 클릭은 무시
@@ -191,13 +193,16 @@ main.addEventListener('change', (e) => {
 });
 main.addEventListener('input', (e) => {
   if (e.target.closest && e.target.closest('#edBody, #edTitle')) {
-    if (e.target.id === 'edBody') autoHeading(e);
+    if (e.target.id === 'edBody') { autoHeading(e); codeInput(); }
     setupEditorDom(); schedulePreview();
     if (e.target.id === 'edBody') { if (e.inputType === 'insertParagraph') histPush(); else histLater(); }
   }
 });
 main.addEventListener('beforeinput', (e) => {
-  if (e.target.id === 'edBody' && /^history(Undo|Redo)$/.test(e.inputType)) { e.preventDefault(); histGo(e.inputType === 'historyUndo' ? -1 : 1); }
+  if (e.target.id !== 'edBody') return;
+  if (/^history(Undo|Redo)$/.test(e.inputType)) { e.preventDefault(); histGo(e.inputType === 'historyUndo' ? -1 : 1); return; }
+  if (codeBeforeInput(e)) return; // ``` 코드 칸 만들기 · 코드 칸 안 Enter · 나가기 (editor/code-block.js)
+  headingEnter(e); // 제목 끝에서 Enter → 일반 문단
 });
 main.addEventListener('paste', (e) => {
   const body = $('#edBody'), title = $('#edTitle');

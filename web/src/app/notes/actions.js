@@ -9,6 +9,7 @@
  *  leaveEdit()   다른 곳으로 가기 전에 부른다: 바뀐 게 있으면 묻고, 떠나도 되면 true
  *  endEdit()     편집 상태를 끝내고 마지막으로 보던 장을 기억한다 (돌아오면 그 장)
  *  dirty()       저장 안 한 변경이 있는지
+ *  openDraft(rec) 임시 저장본(draft-save.js)을 그 note의 편집 화면으로 연다 (note가 없으면 새 note로)
  * ========================================================================== */
 import { S } from '../core/store.js';
 import { $, state } from '../core/base.js';
@@ -29,6 +30,8 @@ import { focusEditor } from '../page/page-setup-dialog.js';
 import { hist } from '../editor/history.js';
 import { ask, toast } from '../share/share-view.js';
 import { rangeAt } from '../core/events.js';
+import { clearDraft } from './draft-save.js';
+import { jumpToHit } from '../view/search-hits.js';
 
 /* ---------- Actions ---------- */
 export function dirty() {
@@ -51,6 +54,7 @@ export function endEdit() {
   if (pageView === 'down' && editorOpen() && current()) S.downReturn = { id: current().id, page: editPageNow() };
   else if (editorOpen() && !$('#editWrap.side')) S.carIdx = editPageNow(); // 한 장으로 편집 → 캐러셀 보기: 편집하며 보던 장으로
   Object.assign(state, { editing: false, isNew: false, edit: null });
+  clearDraft(); // 저장했거나 버렸으니 임시 저장본도 지운다
   clearTimeout(hist.timer); hist.timer = 0; hist.stack = []; hist.i = -1;
   $('#pop').hidden = true;
 }
@@ -61,7 +65,7 @@ function beginEdit(n) {
 
 // note 보기 (편집 중이면 먼저 떠나도 되는지 묻는다)
 export async function select(id) {
-  if (state.view === 'note' && id === state.selectedId && !state.editing) { document.body.classList.add('show-detail'); fit(); return; }
+  if (state.view === 'note' && id === state.selectedId && !state.editing) { document.body.classList.add('show-detail'); fit(); if (state.q) jumpToHit(); return; } // 검색 중이면 찾은 곳으로
   if (!(await leaveEdit())) return;
   state.view = 'note';
   state.selectedId = id;
@@ -95,6 +99,29 @@ export async function newNote(groupId = null) {
   document.body.classList.add('show-detail');
   render();
   if ($('#edTitle')) $('#edTitle').focus(); else focusEditor();
+}
+
+// 임시 저장본 되살리기: 그 note를 고르고 임시 저장본 내용으로 편집 화면을 연다.
+// note가 없으면(한 번도 저장 안 한 새 note · 완전히 지운 note) 새 note로 만든다 — 저장하지 않고 취소하면 사라진다
+export async function openDraft(rec) {
+  if (!(await leaveEdit())) return;
+  let n = S.notes.find((x) => x.id === rec.noteId);
+  state.isNew = false;
+  if (!n) {
+    const now = Date.now(), gid = rec.groupId && S.groups.some((g) => g.id === rec.groupId) ? rec.groupId : null;
+    const id = S.trash.some((t) => t.id === rec.noteId) ? uid() : rec.noteId; // 휴지통에 있는 note면 겹치지 않게 새 id
+    n = { id, title: '', html: '', layout: rec.layout === 'doc' ? 'doc' : 'blank', pinned: false, groupId: gid, margin: rec.margin || 'normal', lineHeight: rec.lineHeight || DEFAULT_LH, header: '', footer: null, pageNum: 'total', createdAt: now, updatedAt: now, deletedAt: null };
+    S.notes.unshift(n);
+    state.isNew = true;
+  }
+  expandGroupOf(n);
+  state.view = 'note';
+  state.selectedId = n.id;
+  Object.assign(state, { editing: true, edit: { title: rec.title || '', html: rec.html || '', margin: rec.margin || n.margin, lineHeight: rec.lineHeight || n.lineHeight, ...pageMeta(rec) } });
+  document.body.classList.add('show-detail');
+  render();
+  focusEditor();
+  toast('임시 저장본을 되살렸습니다. 저장을 눌러야 계정에 반영됩니다.');
 }
 
 // 지금 note 편집 시작 (보던 장에서)
@@ -193,6 +220,7 @@ export function saveEdit(stay = false) {
   if (stay) {
     state.isNew = false; // 한 번 저장했으니 취소해도 문서는 남는다
     state.edit = { ...state.edit, title: d.title, html: d.html };
+    clearDraft();
     persist();
     renderSidebar();
     updateStatus();

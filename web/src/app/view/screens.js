@@ -24,6 +24,8 @@ import { syncPageControls, updateEdHead } from '../editor/editor.js';
 import { setupEditorDom } from '../page/page-setup-dialog.js';
 import { updatePreview } from '../editor/edit-layout.js';
 import { histReset } from '../editor/history.js';
+import { prepCodeBlocks } from '../editor/code-block.js';
+import { firstHitPage, markHits, scrollToHit } from './search-hits.js';
 import { renderTrash } from '../notes/trash.js';
 import { hideImgSel } from '../editor/image-resize.js';
 import { getMainSlot, setMainSlot } from '../ui/react-slots.js';
@@ -77,7 +79,7 @@ function renderHelp() {
 
         ${sec('screen', '화면 구성')}
         <table><tbody>
-          <tr><th>왼쪽 위</th><td>검색, 새 그룹(폴더 버튼), 새 문서(+)</td></tr>
+          <tr><th>왼쪽 위</th><td>검색, 새 그룹(폴더 버튼), 새 문서(+). 검색은 제목과 본문을 찾고, 찾은 note를 열면 그 말이 <strong>노랗게 칠해지고</strong> 처음 나오는 장으로 넘어갑니다.</td></tr>
           <tr><th>왼쪽 목록</th><td>저장한 notes. 핀 버튼으로 맨 위에 <strong>고정</strong>하고, 줄을 끌어다 놓아 <strong>순서를 바꿉니다</strong>(터치 화면은 왼쪽 점 손잡이를 끕니다).</td></tr>
           <tr><th>그룹</th><td>폴더 버튼으로 그룹을 만들고, note를 그룹 안으로 끌어다 놓습니다. 접힌 그룹 이름 위에 놓아도 들어갑니다. 그룹 이름을 누르면 접고 펼치며, <strong>···</strong> 버튼(또는 오른쪽 클릭)으로 새 note · 이름 변경 · 순서 이동 · 그룹 삭제를 합니다. 그룹을 지워도 안의 notes는 남습니다.</td></tr>
           <tr><th>오른쪽 클릭</th><td>note를 오른쪽 클릭하면 고정, 그룹으로 이동, 삭제 메뉴가 열립니다.</td></tr>
@@ -90,7 +92,8 @@ function renderHelp() {
         <p>워드처럼 A4 용지 위에서 바로 편집합니다. 주황색 점선은 다음 장이 시작되는 위치입니다. 도구 막대 대신 키보드로도 서식을 넣을 수 있습니다.</p>
         <table><tbody>
           <tr><th>쓰는 법</th><th>결과</th></tr>
-          <tr><td>문단 맨 앞에서 <code>#</code> <code>##</code> <code>###</code> 다음 스페이스</td><td>제목 1 · 제목 2 · 제목 3. 바로 다음에 <kbd>Backspace</kbd>를 누르면 <code>#</code> 글자로 되돌아갑니다.</td></tr>
+          <tr><td>문단 맨 앞에서 <code>#</code> <code>##</code> <code>###</code> 다음 스페이스</td><td>제목 1 · 제목 2 · 제목 3. 바로 다음에 <kbd>Backspace</kbd>를 누르면 <code>#</code> 글자로 되돌아갑니다. 제목 끝에서 <kbd>Enter</kbd>를 치면 다음 줄은 일반 본문입니다.</td></tr>
+          <tr><td>빈 줄에 <code>&#96;&#96;&#96;</code> (또는 <code>&#96;&#96;&#96;bash</code> · <code>&#96;&#96;&#96;ts</code>) 쓰고 <kbd>Enter</kbd></td><td><strong>코드 칸</strong>. <code>bash</code> · <code>ts</code>(TypeScript)를 붙이면 글자에 색이 칠해집니다. 코드 칸 안에서 <kbd>Enter</kbd>는 줄바꿈, 마지막 빈 줄에서 한 번 더 <kbd>Enter</kbd>를 치면 코드 칸 밖으로 나갑니다. 빈 코드 칸 맨 앞에서 <kbd>Backspace</kbd>는 일반 문단으로 되돌립니다. 붙여넣으면 서식 없이 글자 그대로 들어갑니다. 코드 칸에 마우스를 올리면 오른쪽 위에 <strong>복사</strong> 버튼이 나옵니다.</td></tr>
           <tr><td>첫 줄의 원하는 위치에서 <kbd>Shift</kbd>+<kbd>Tab</kbd></td><td><strong>내어쓰기</strong> (한글과 같음): 그 문단의 둘째 줄부터 커서 위치에 맞춰 시작합니다. 다른 위치에서 다시 누르면 위치가 바뀌고, 문단 맨 앞에서 누르면 풀립니다.</td></tr>
         </tbody></table>
 
@@ -134,6 +137,7 @@ function renderHelp() {
           <tr><td><kbd>F5</kbd></td><td>편집 중: 커서 위치에 지금 시각 넣기 (예: 2026-12-02 15:15). 편집 중이 아니면 새로 고침</td></tr>
           <tr><td><kbd>Shift</kbd>+<kbd>Tab</kbd></td><td>내어쓰기: 문단의 둘째 줄부터 커서 위치에 맞추기 (문단 맨 앞에서 누르면 해제)</td></tr>
           <tr><td><code>#</code> + 스페이스</td><td>문단 맨 앞에서: 제목 1 (<code>##</code> 제목 2, <code>###</code> 제목 3)</td></tr>
+          <tr><td><code>&#96;&#96;&#96;</code> + <kbd>Enter</kbd></td><td>코드 칸 (<code>&#96;&#96;&#96;bash</code> · <code>&#96;&#96;&#96;ts</code>면 색칠)</td></tr>
           <tr><td><kbd>Esc</kbd></td><td>편집 취소 · 창 닫기</td></tr>
           <tr><td><kbd>Delete</kbd></td><td>목록에서 고른 note를 휴지통으로</td></tr>
           <tr><td><kbd>Ctrl</kbd>+<kbd>P</kbd></td><td>출력</td></tr>
@@ -147,11 +151,14 @@ function renderHelp() {
         <p>notes는 <strong>내 계정</strong>에 저장됩니다. 같은 아이디로 로그인하면 어느 기기, 어느 브라우저에서든 같은 notes가 보입니다.</p>
         <p><strong>자동 로그인</strong>을 켜면 30일 동안(쓰는 동안 계속 연장) 다시 묻지 않고, 끄면 브라우저를 닫을 때 로그아웃됩니다. 로그아웃, 비밀번호 변경, 프로필 이미지는 계정 메뉴에 있습니다. 프로필 이미지는 사진을 끌어다 놓거나 붙여넣은 뒤, 끌어서 위치를 맞추고 확대 · 회전해서 미리 보며 저장합니다. 비밀번호를 바꾸면 다른 기기의 로그인은 모두 끊깁니다. 비밀번호를 잊었으면 로그인 화면의 <strong>비밀번호를 잊으셨나요?</strong>로 가입한 이메일에 재설정 링크를 받습니다.</p>
         <p><strong>오프라인</strong>: notes는 이 기기에도 저장됩니다. 인터넷이 끊겨도 계속 쓰고 저장할 수 있고, 연결되면 자동으로 계정에 저장합니다. 인터넷 없이 열어도 마지막으로 본 notes가 열립니다. 로그아웃하면 이 기기의 저장본은 지워집니다.</p>
+        <p><strong>임시 저장</strong>: 편집 중인 내용은 저장 버튼을 누르기 전에도 2초마다 이 브라우저에 따로 적어 둡니다. 브라우저가 멈추거나 PC가 꺼져도 다음에 열 때 <strong>되살리기</strong>를 물어봅니다. 저장하거나 취소하면 지워집니다.</p>
+        <p><strong>여러 기기</strong>: 다른 기기에서 먼저 고쳐 저장한 note를 이 기기에서 저장하면 덮어쓰지 않고 묻습니다. <strong>둘 다 남기기</strong>는 다른 기기의 내용을 새 note "… (다른 기기)"로 남기고, <strong>내 것으로 덮어쓰기</strong>는 이 기기 내용만 남깁니다(다른 기기의 내용은 버전 기록에 남음).</p>
         <table><tbody>
           <tr><th>저장 상태 (위쪽 도구 막대)</th><th>뜻</th></tr>
           <tr><td><span class="status"><span class="st-txt">저장됨</span></span></td><td>계정에 저장되어 있습니다.</td></tr>
           <tr><td><span class="status warn"><span class="st-txt">변경 사항 있음</span></span></td><td>빨간 불: 아직 저장하지 않은 내용이 있습니다.</td></tr>
           <tr><td><span class="status warn"><span class="st-txt">저장 중…</span></span></td><td>서버에 저장하고 있습니다.</td></tr>
+          <tr><td><span class="status warn"><span class="st-txt">저장 대기 · 충돌 확인</span></span></td><td>다른 기기에서 먼저 고친 note입니다. 창에서 어떻게 저장할지 고르면 저장합니다.</td></tr>
           <tr><td><span class="status warn"><span class="st-txt">오프라인 · 기기에 저장됨</span></span></td><td>인터넷이 끊겨 이 기기에만 저장했습니다. 연결되면 자동으로 계정에 저장합니다.</td></tr>
           <tr><td><span class="status err"><span class="st-txt">저장 실패</span></span></td><td>서버에 저장하지 못했습니다. 잠시 뒤 자동으로 다시 저장합니다.</td></tr>
         </tbody></table>
@@ -205,6 +212,7 @@ export function renderMain(retry) {
       t.textContent = state.edit.title;
     }
     $('#edBody').innerHTML = state.edit.html || '<p><br></p>';
+    prepCodeBlocks($('#edBody')); // 코드 칸 색칠 + 끝 표시 (editor/code-block.js)
     try { document.execCommand('defaultParagraphSeparator', false, 'p'); document.execCommand('styleWithCSS', false, true); } catch (e) {}
     setupEditorDom();
     syncPageControls();
@@ -232,8 +240,12 @@ export function renderMain(retry) {
       <div class="workspace"><div class="desk"><div class="sheets${pageView === 'side' ? ' side' : ''}" id="sheets"></div></div>${carNav()}${zoomCtl()}</div>`;
   const html = docHtml(n);
   const r = paginate(html, blank, n);
-  if (S.carNote !== n.id) { S.carNote = n.id; S.carIdx = 0; } // 다른 note를 열면 첫 장부터
+  const opened = S.carNote !== n.id;
+  if (opened) { S.carNote = n.id; S.carIdx = 0; } // 다른 note를 열면 첫 장부터
   renderSheets($('#sheets'), r.pages, footLabel(n), blank, n);
+  // 검색 중이면 찾은 말을 칠하고, 새로 연 note는 처음 찾은 곳이 있는 장부터 보여 준다 (view/search-hits.js)
+  const hitPage = state.q && markHits($('#sheets'), state.q) && opened ? firstHitPage($('#sheets')) : -1;
+  if (hitPage > 0 && pageView === 'side') S.carIdx = hitPage;
   $('#pageInfo').textContent = `A4 · ${r.pages.length}쪽`;
   updateStatus();
   fit();
@@ -242,8 +254,9 @@ export function renderMain(retry) {
     if (S.downReturn && S.downReturn.id === n.id) { // 편집을 끝내고 돌아오면 편집하던 장으로
       const sh = $('#sheets').children[S.downReturn.page];
       if (sh) desk.scrollTop += sh.getBoundingClientRect().top - desk.getBoundingClientRect().top - 12;
-    } else if (keepTop !== null) desk.scrollTop = keepTop;
-  }
+    } else if (hitPage >= 0) scrollToHit(); // 검색으로 연 note: 처음 찾은 곳이 화면 위쪽에 오게
+    else if (keepTop !== null) desk.scrollTop = keepTop;
+  } else if (hitPage >= 0) scrollToHit(); // 캐러셀: 그 장 안에서 찾은 곳까지 세로로
   S.downReturn = null;
   if (r.pending && !retry) waitImages(html, () => { if (!state.editing && current() === n) renderMain(true); });
 }

@@ -17,6 +17,10 @@
  *      groups:  Group[] | null  그룹이 바뀌었으면 전체 그룹 목록 (안 바뀌었으면 null)
  *    }
  *    모든 변경은 D1 batch로 한 번에 실행된다. 하나라도 실패하면 전부 취소(트랜잭션).
+ *    충돌 확인: upsert에 base(이 기기가 마지막으로 서버와 맞춘 그 note의 updatedAt)가 있으면, 서버 note의 updatedAt이
+ *      그 값과 다르고(= 다른 기기가 그 사이에 저장함) 제목·본문도 다를 때 덮어쓰지 않고 응답의 conflicts에 서버 내용을 돌려준다.
+ *      화면이 사용자에게 묻고(둘 다 남기기 / 내 것으로 덮어쓰기) base를 서버 값으로 바꿔 다시 보낸다 (2026-12-08).
+ *    응답: { ok: true, savedAt?, conflicts: ConflictNote[] }  ConflictNote = 서버에 있는 그 note의 내용
  *    덮어쓰기 전의 내용은 버전 기록(note_version)에 남긴다 (10분에 한 번, note당 최근 20개).
  *
  *  GET  /api/notes/:id/versions        버전 목록 [{ id, title, savedAt, size }] (최근 것부터)
@@ -84,6 +88,7 @@ type NoteInput = {
   groupId?: string | null; createdAt?: number; updatedAt?: number; deletedAt?: number | null;
   margin?: string; lineHeight?: number; header?: string; footer?: string | null; pageNum?: string;
   snapshot?: boolean; // true면 10분 간격과 상관없이 덮어쓰기 전 내용을 기록 (버전 되돌리기)
+  base?: number;      // 이 기기가 알고 있는 서버의 updatedAt (충돌 확인용, 없으면 확인하지 않음 = 새 note)
 };
 type GroupInput = { id: string; name?: string; collapsed?: boolean };
 type DB = DrizzleD1Database<typeof schema>;
@@ -153,24 +158,29 @@ notes.post('/sync', async (c) => {
 
   // 2) 버전 기록 준비: 덮어쓸 note의 지금 내용과 마지막 기록 시각을 미리 읽는다
   const ids = upserts.map((n) => String(n.id));
-  const existing = new Map<string, { title: string; html: string; margin: Margin; lineHeight: number; updatedAt: number }>();
+  type Existing = { id: string; title: string; html: string; layout: 'doc' | 'blank'; margin: Margin; lineHeight: number; header: string; footer: string | null; pageNum: PageNum; updatedAt: number };
+  const existing = new Map<string, Existing>();
   const lastVersionAt = new Map<string, number>();
   for (const part of chunks(ids)) {
     const [rows, vers] = await db.batch([
-      db.select({ id: note.id, title: note.title, html: note.html, margin: note.margin, lineHeight: note.lineHeight, updatedAt: note.updatedAt })
+      db.select({ id: note.id, title: note.title, html: note.html, layout: note.layout, margin: note.margin, lineHeight: note.lineHeight, header: note.header, footer: note.footer, pageNum: note.pageNum, updatedAt: note.updatedAt })
         .from(note).where(and(eq(note.userId, userId), inArray(note.id, part))),
       db.select({ noteId: noteVersion.noteId, last: max(noteVersion.createdAt) })
         .from(noteVersion).where(and(eq(noteVersion.userId, userId), inArray(noteVersion.noteId, part))).groupBy(noteVersion.noteId),
     ]);
-    rows.forEach((r) => existing.set(r.id, r));
+    rows.forEach((r) => existing.set(r.id, r as Existing));
     vers.forEach((v) => lastVersionAt.set(v.noteId, Number(v.last) || 0));
   }
 
   // 3) 추가·수정할 note: 같은 (user_id, id)가 있으면 덮어쓰고, 없으면 새로 넣는다 (upsert)
+  const conflicts: Existing[] = [];
   for (const n of upserts) {
     const id = String(n.id);
     const title = String(n.title ?? '').slice(0, 300);
     const html = String(n.html ?? '');
+    const old = existing.get(id);
+    // 충돌: 이 기기가 마지막으로 본 뒤 다른 기기가 저장했고 내용도 다르면 덮어쓰지 않는다
+    if (old && typeof n.base === 'number' && old.updatedAt !== n.base && (old.title !== title || old.html !== html)) { conflicts.push(old); continue; }
     if (byteLen(html) > MAX_NOTE_BYTES) throw fail(413, `"${title || '제목 없음'}" note가 너무 큽니다 (최대 약 1.9MB). 이미지를 줄여 주세요.`);
     // 덮어쓸 때 바뀌는 값들 (createdAt·sort는 덮어쓰지 않음)
     const values = {
@@ -189,7 +199,6 @@ notes.post('/sync', async (c) => {
     };
 
     // 내용(제목·본문)이 바뀌면 덮어쓰기 전 내용을 버전 기록에 남긴다
-    const old = existing.get(id);
     const changed = old && (old.title !== title || old.html !== html) && (old.title || old.html);
     const due = n.snapshot === true || (lastVersionAt.get(id) || 0) < now - VERSION_GAP_MS;
     if (old && changed && due && byteLen(old.html) <= MAX_VERSION_BYTES) {
@@ -227,7 +236,7 @@ notes.post('/sync', async (c) => {
       }
     });
   }
-  if (!ops.length) return c.json({ ok: true }); // 바뀐 게 없음
+  if (!ops.length) return c.json({ ok: true, conflicts }); // 바뀐 게 없음
 
   // 7) 개수 제한 확인 (지금 개수 + 새로 추가 - 삭제가 한도를 넘는지)
   const added = ids.filter((id) => !existing.has(id)).length;
@@ -238,7 +247,7 @@ notes.post('/sync', async (c) => {
 
   // 8) 한 번에 실행. 중간에 실패하면 모두 취소된다
   await db.batch(ops as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]]);
-  return c.json({ ok: true, savedAt: Date.now() });
+  return c.json({ ok: true, savedAt: Date.now(), conflicts });
 });
 
 /* ===========================================================================

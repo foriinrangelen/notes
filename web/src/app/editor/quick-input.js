@@ -33,15 +33,27 @@ export function autoHeading(e) {
   const m = /^(#{1,3})[ \u00a0]$/.exec(r.toString());
   if (!m) return;
   histPush(); // Ctrl+Z 한 번이면 "# " 글자로 돌아가게
-  const mm = hangOf(blk);
-  s.removeAllRanges(); s.addRange(r);
-  document.execCommand('delete');
-  const tag = 'h' + (m[1].length + 1);
-  document.execCommand('formatBlock', false, `<${tag}>`);
-  const h = selClosest(tag);
-  if (h && mm) setHang(h, mm);
-  if (h) autoHead = { el: h, mark: m[1] + ' ' };
+  r.deleteContents(); // "# " 지우기
+  const h = swapBlock(blk, 'h' + (m[1].length + 1));
+  autoHead = { el: h, mark: m[1] + ' ' };
   afterEdit();
+}
+/* 문단 ↔ 제목 바꾸기: 새 요소를 만들어 내용을 옮기고 커서를 맨 앞에 둔다 (정렬 · 내어쓰기는 이어 간다).
+   execCommand('formatBlock')은 바로 위가 코드 칸이면 커서를 코드 칸 안에 두는 문제가 있어서(Chrome) 쓰지 않는다 */
+function swapBlock(blk, tag) {
+  const el = document.createElement(tag);
+  if (blk.style.textAlign) el.style.textAlign = blk.style.textAlign;
+  const mm = hangOf(blk);
+  if (mm) setHang(el, mm);
+  while (blk.firstChild) el.appendChild(blk.firstChild);
+  if (!el.textContent && !el.querySelector('img')) el.innerHTML = '<br>'; // 남은 빈 span(글자 크기 등)은 버린다
+  blk.replaceWith(el);
+  const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), t = w.nextNode();
+  const c = document.createRange();
+  if (t) c.setStart(t, 0); else c.setStart(el, 0);
+  c.collapse(true);
+  const s = getSelection(); s.removeAllRanges(); s.addRange(c);
+  return el;
 }
 // 방금 바꾼 제목을 "# " 글자로 되돌린다. 되돌렸으면 true
 export function undoAutoHeading() {
@@ -54,10 +66,35 @@ export function undoAutoHeading() {
   r.setEnd(s.anchorNode, s.anchorOffset);
   if (r.toString()) return false; // 제목 맨 앞에서만
   histFlush();
-  document.execCommand('formatBlock', false, '<p>');
+  swapBlock(a.el, 'p');
   skipAuto = true; // 되돌려 넣는 "# "가 다시 제목으로 바뀌지 않게
   document.execCommand('insertText', false, a.mark);
   skipAuto = false;
+  afterEdit();
+  return true;
+}
+
+/* 제목 끝에서 Enter → 다음 줄은 일반 본문 문단 (2026-12-08 사용자 요청: "# 제목 뒤 Enter에 제목 서식이 복사됨").
+   브라우저에 맡기면 제목 · 글자 크기 span이 다음 줄로 이어질 때가 있어서 직접 빈 <p>를 만든다. 내어쓰기만 이어 간다.
+   제목 중간에서 Enter는 브라우저 그대로 (두 줄 모두 제목). beforeinput insertParagraph에서 부른다. 처리했으면 true */
+export function headingEnter(e) {
+  const b = $('#edBody'), s = getSelection();
+  if (e.inputType !== 'insertParagraph' || !b || !s.rangeCount || !s.isCollapsed) return false;
+  const h = selClosest('h2,h3,h4');
+  if (!h || h.parentElement !== b) return false;
+  const r = document.createRange();
+  r.setStart(s.anchorNode, s.anchorOffset);
+  r.setEnd(h, h.childNodes.length);
+  if (r.toString().replace(/[\s​]/g, '') || r.cloneContents().querySelector('img')) return false; // 커서 뒤에 글자가 남아 있으면 브라우저에 맡긴다
+  e.preventDefault();
+  histFlush();
+  autoHead = null;
+  const p = document.createElement('p'); p.innerHTML = '<br>';
+  const mm = hangOf(h);
+  if (mm) setHang(p, mm);
+  h.after(p);
+  const c = document.createRange(); c.setStart(p, 0); c.collapse(true);
+  s.removeAllRanges(); s.addRange(c);
   afterEdit();
   return true;
 }
