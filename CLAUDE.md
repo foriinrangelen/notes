@@ -3,7 +3,7 @@
 이 파일은 이전 Claude Code 세션이 끝나도 다음 세션이 같은 맥락으로 이어서 일할 수 있도록 정리한 인수인계 문서다.
 Claude Code는 이 폴더에서 세션을 열면 이 파일을 자동으로 읽는다. 내용이 실제 코드와 다르면 **코드가 맞다** — 확인 후 이 파일도 고친다.
 
-마지막 갱신: 2026-12-08 (브랜치 `feature/code-blocks`: 제목 끝 Enter → 일반 문단, ``` 코드 칸 + Bash · TypeScript 색칠 · 복사 버튼, 편집 중 임시 저장, 검색어 강조, 여러 기기 저장 충돌 경고 — 커밋 · 배포 전. 그 전: PR #11~#14 배포)
+마지막 갱신: 2026-12-08 (브랜치 `feature/code-blocks`: 제목 끝 Enter → 일반 문단, ``` 코드 칸 + Bash · TypeScript 색칠 · 복사 버튼, 편집 중 임시 저장, 검색어 강조, 여러 기기 저장 충돌 경고, 커서 줄 회색 바탕, 제목 위 여백 없앰 — PR #15 올림, 머지 · 배포 전. 그 전: PR #11~#14 배포)
 
 ---
 
@@ -263,7 +263,7 @@ $env:CI = "true"; npm run deploy   # 타입 검사 → vite build → 운영 D1 
 
 | PR #14 | 중고거래 멈춤: `features.ts` MARKET_ON = false (navbar 링크 · 배지 숨김, /market → /) |
 
-| `feature/code-blocks` (커밋 전) | 제목 끝 Enter → 일반 문단(`headingEnter()`), 빠른 제목이 formatBlock 대신 요소를 직접 바꿈(`swapBlock()`, 코드 칸 아래에서 커서가 코드 칸으로 튀던 문제), ``` 코드 칸 + Bash · TypeScript 색칠(`lib/highlight.js`, `editor/code-block.js`), 코드 칸 복사 버튼(`notes-ui/CodeCopy.tsx`), 편집 중 임시 저장 · 되살리기, 검색어 강조 · 찾은 장으로, 여러 기기 저장 충돌 경고(서버 sync에 base · conflicts) |
+| PR #15 (`feature/code-blocks`, 머지 전) | 제목 끝 Enter → 일반 문단(`headingEnter()`), 빠른 제목이 formatBlock 대신 요소를 직접 바꿈(`swapBlock()`, 코드 칸 아래에서 커서가 코드 칸으로 튀던 문제), ``` 코드 칸 + Bash · TypeScript 색칠(`lib/highlight.js`, `editor/code-block.js`), 코드 칸 복사 버튼(`notes-ui/CodeCopy.tsx`), 편집 중 임시 저장 · 되살리기, 검색어 강조 · 찾은 장으로, 여러 기기 저장 충돌 경고(서버 sync에 base · conflicts), 커서 줄 회색 바탕(`notes-ui/CurrentLine.tsx`), 제목 위 여백 없앰 |
 
 PR #14(2026-12-04 배포)까지 운영에 배포됨.
 프론트 전환 계획(사용자와 합의, 2026-12-04): ① Vite로 파일 나누기(완료) → ② React 19 + React Router 도입, notes 화면은 감싸서 `/`(완료, 커밋 전) → ③ `/market` 중고거래 검색 페이지(TanStack Query + 서버 `/api/market/*`, 사이트 약관 · robots.txt 먼저 확인) → ④ notes의 창 · 목록을 차례로 React로(시작함, ③ 서버는 사용자가 "우선 놔두라"고 해서 뒤로 미룸, 사이트는 당근 · 중고나라 · 번개장터 세 곳만). 편집기는 직접 만든 지금 코드를 유지(Tiptap · Lexical 쓰지 않음), CSS도 지금 그대로(Tailwind는 쓴다면 초기화 끄고 새 화면에만).
