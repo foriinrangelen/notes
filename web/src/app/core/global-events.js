@@ -2,7 +2,7 @@
  *  앱 전체 이벤트: 확인 창 · 단축키 · 출력 · 창 닫기 · 창 크기
  * ============================================================================
  *  - 확인/입력 창(#dlg)의 버튼
- *  - 단축키(keydown): F5 지금 시각, Ctrl+S 저장, Ctrl+Z/Y 편집 기록, Ctrl+> / Ctrl+< 글자 크기,
+ *  - 단축키(keydown): F5 지금 시각, Ctrl+S 저장, Ctrl+Z/Y 편집 기록, Ctrl+A 줄 선택 → 전체, Ctrl+> / Ctrl+< 글자 크기,
  *    Enter 편집 시작, Esc 닫기 · 취소, ← → 캐러셀 넘기기, Tab/Shift+Tab 들여쓰기 · 내어쓰기 등
  *  - beforeprint/afterprint: 출력 직전에 출력용 화면(#printRoot)을 만들고, 끝나면 비운다
  *  - beforeunload: 저장 안 한 편집 · 서버에 못 보낸 변경이 있으면 떠나기 전에 묻는다
@@ -26,6 +26,7 @@ import { exec, schedulePreview, selClosest } from '../editor/edit-layout.js';
 import { insertNow } from '../editor/insert-now.js';
 import { histGo } from '../editor/history.js';
 import { hangIndent, undoAutoHeading } from '../editor/quick-input.js';
+import { selectBlock } from '../editor/select-block.js';
 import { sizeStep } from '../editor/font-size.js';
 import { cancelEdit, dirty, saveEdit, startEdit } from '../notes/actions.js';
 import { buildPrint } from '../notes/print.js';
@@ -83,6 +84,8 @@ document.addEventListener('keydown', (e) => {
       return;
     }
     if (ae.id === 'edBody') {
+      // Ctrl+A: 지금 줄만 선택, 한 번 더 누르면 전체 (노션처럼, 한글 입력 상태에서도 되게 e.code)
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.code === 'KeyA' && selectBlock()) { e.preventDefault(); return; }
       if (e.key === 'Tab' && selClosest('li')) { e.preventDefault(); exec(e.shiftKey ? 'outdent' : 'indent'); return; }
       if (e.key === 'Tab' && selClosest('pre')) { e.preventDefault(); document.execCommand('insertText', false, '  '); return; }
       if (e.key === 'Tab' && e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); hangIndent(); return; } // 한글의 내어쓰기

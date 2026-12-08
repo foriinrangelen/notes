@@ -3,7 +3,7 @@
 이 파일은 이전 Claude Code 세션이 끝나도 다음 세션이 같은 맥락으로 이어서 일할 수 있도록 정리한 인수인계 문서다.
 Claude Code는 이 폴더에서 세션을 열면 이 파일을 자동으로 읽는다. 내용이 실제 코드와 다르면 **코드가 맞다** — 확인 후 이 파일도 고친다.
 
-마지막 갱신: 2026-12-08 (브랜치 `feature/code-blocks`: 제목 끝 Enter → 일반 문단, ``` 코드 칸 + Bash · TypeScript 색칠 · 복사 버튼, 편집 중 임시 저장, 검색어 강조, 여러 기기 저장 충돌 경고, 커서 줄 회색 바탕, 제목 위 여백 없앰 — PR #15 올림, 머지 · 배포 전. 그 전: PR #11~#14 배포)
+마지막 갱신: 2026-12-09 (브랜치 `feature/select-block`: Ctrl+A = 지금 줄만 선택 → 한 번 더 전체 — PR #16. 그 전 브랜치 `feature/code-blocks`: 제목 끝 Enter → 일반 문단, ``` 코드 칸 + Bash · TypeScript 색칠 · 복사 버튼, 편집 중 임시 저장, 검색어 강조, 여러 기기 저장 충돌 경고, 커서 줄 회색 바탕, 제목 위 여백 없앰 — PR #15, 2026-12-08 배포. 그 전: PR #11~#14 배포)
 
 ---
 
@@ -190,7 +190,7 @@ $env:CI = "true"; npm run deploy   # 타입 검사 → vite build → 운영 D1 
 - `page/` measure.js, page-settings.js(여백 · 줄 간격 상수, import 없음), paginate.js(`paginate()` · `renderSheets()` · `fit()`), page-setup-dialog.js(머리글 · 바닥글 값 읽기 · 적용 + 편집 본문 준비), zoom.js(화면 확대/축소 배율 · Ctrl+휠)
 - `view/` render.js(목록), search-hits.js(검색어 강조 · 찾은 장으로), page-view.js(쪽 보기 방식), carousel.js, screens.js(`editToolbar()` · 빈 화면 · `renderHelp()` 사용법)
 - `list/` groups.js, menus.js(오른쪽 클릭), drag-order.js / `notes/` actions.js(`startEdit`/`endEdit` · `openDraft` 등), draft-save.js(편집 중 임시 저장), conflict.js(여러 기기 저장 충돌 묻기), trash.js, versions.js, print.js / `share/` share-link.js, share-view.js
-- `editor/` paste.js(붙여넣기 → 그 줄 서식에 맞춤), editor.js, toolbar.js(`FMTBAR` · `MARGIN_CONTROL` · `numCombo()`), size-input.js(글자 크기 · 줄 간격 직접 입력), edit-layout.js(점선 · `layoutSide()` · `pageStartEl()`), insert-now.js(F5), **history.js**(편집 기록), quick-input.js(빠른 제목 · 제목 끝 Enter · 내어쓰기), code-block.js(``` 코드 칸), table-bar.js, font-size.js, insert-image.js, table.js, image-resize.js
+- `editor/` paste.js(붙여넣기 → 그 줄 서식에 맞춤), editor.js, toolbar.js(`FMTBAR` · `MARGIN_CONTROL` · `numCombo()`), size-input.js(글자 크기 · 줄 간격 직접 입력), edit-layout.js(점선 · `layoutSide()` · `pageStartEl()`), insert-now.js(F5), **history.js**(편집 기록), quick-input.js(빠른 제목 · 제목 끝 Enter · 내어쓰기), code-block.js(``` 코드 칸), select-block.js(Ctrl+A 줄 선택), table-bar.js, font-size.js, insert-image.js, table.js, image-resize.js
 - 모듈 규칙: 여러 파일이 **값을 바꾸는** 변수는 `core/store.js`의 `S` 객체 속성이다(`S.notes`, `S.carIdx`, `S.currentUser`, `S.config` …). ES 모듈은 다른 파일의 `let`에 대입할 수 없어서. 읽기만 하는 값 · 함수는 그냥 export/import.
 - **불러오는 순간(최상위 코드에서) 다른 파일의 값을 쓰면** 그 값은 import가 없는 파일(base.js, icons.js, page-settings.js, store.js)에 둔다. 모듈끼리 서로 import하는 고리 때문에 아직 실행 안 된 파일의 `const`를 읽으면 "Cannot access 'X' before initialization"으로 화면 전체가 멈춘다(처음 나눌 때 `ICON`에서 겪음). 함수는 hoisting되어 괜찮다.
 - **React 감싸기 (2단계)**: `main.tsx`가 notes 코드(`app/index.js`)를 먼저 실행하고 React를 그린다. `App.tsx`가 `<Activity mode={notes면 visible, 아니면 hidden}><NotesPage/></Activity>`로 notes를 **항상 붙여 둔 채 숨기기만** 한다(편집 중 내용 · 편집 기록 · 커서 유지). `NotesPage`의 useEffect → `bridge.js` `showNotes(host)`(index.html의 `.app`을 host div로 appendChild, hidden 해제, resize 이벤트로 A4 크기 다시 맞춤), 정리 함수 → `hideNotes()`(이미지 선택 상자 · 색 고르기 · 오른쪽 클릭 메뉴 · 계정 메뉴 닫고 hidden). `.app`은 React가 만들지 않으므로 다시 만들어지지 않는다. 주소가 바뀔 때마다 `setCurrentPage()`가 `document.body.dataset.page`(notes | market | share)를 넣고, global-events.js가 notes가 아니면 notes 단축키(Enter, F5, ← → 등)를 쓰지 않는다. 공유 화면(/s/:token)은 React가 아무것도 그리지 않고 기존 코드(share-view.js)가 그린다.
@@ -214,6 +214,8 @@ $env:CI = "true"; npm run deploy   # 타입 검사 → vite build → 운영 D1 
 - **검색어 강조** (`view/search-hits.js`): 보기 화면을 그린 뒤 용지 글자에 `<mark class="hit">`(화면용, 저장 · 출력 무관 — 출력은 #printRoot를 따로 그림). 새로 연 note는 처음 찾은 장으로(캐러셀 `S.carIdx` → `scrollToHit()` 세로), 이미 열린 note를 목록에서 다시 누르면 `jumpToHit()`(actions.js select), 검색 칸을 고치면 `refreshHits()`(강조만). 굵게 등으로 나뉜 글자에 걸친 검색어는 칠하지 못함.
 - **빈 줄 안내 글은 없앰** (2026-12-08): 빈 줄에 "`#` 제목 · ``` 코드 칸 · F5 지금 시각"을 옅게 띄우는 React 조각을 만들었다가 사용자가 "미리보기 없애줘"라고 해서 지웠다. 다시 만들지 말 것.
 - **커서 줄 회색 바탕** (`notes-ui/CurrentLine.tsx`, 2026-12-08 사용자 요청 "노션처럼 그 줄에 포커스가 있을 때 회색 바탕"): 편집 본문에 초점 + 커서가 한 점이면 커서가 있는 블록(본문 바로 아래 문단 · 제목, 목록이면 그 li)에 옅은 회색. 코드 칸 · 표 · 구분선 · 드래그 선택 중에는 없음. 편집 본문(#edBody)에 class · 요소를 달지 않고(편집 기록 · 저장에 섞임) 그 바깥 **`#editPaper` 맨 끝에 position: absolute 상자**를 DOM으로 직접 붙인다(React portal 아님 — 편집 화면이 다시 그려지면 같이 지워져도 다음에 새로 붙임) + `mix-blend-mode: multiply`(sheet.css `.current-line`). 그래서 스크롤하면 글자와 함께 움직인다 — 예전에는 body에 fixed로 띄우고 스크롤 이벤트로 따라가게 해서 스크롤할 때 상자가 흔들렸다(사용자 지적). 좌표는 용지 CSS px(화면 px ÷ 용지 zoom). 캐러셀 편집에서 두 장에 걸친 블록은 조각마다 상자. 상자는 글자 영역(content box)만. 위치는 그리기 전에 맞춘다: `#main`의 MutationObserver(상자 자신의 변화는 무시) · selectionchange에서 바로 잼(예전 setTimeout 16ms는 `# `으로 제목이 될 때 상자가 한 박자 늦게 튐).
+- **Ctrl+A = 지금 줄만 선택 → 한 번 더 = 전체** (`editor/select-block.js` `selectBlock()`, 2026-12-09 사용자 요청 "노션 스타일"): 편집 본문에서 Ctrl+A(`e.code` KeyA, global-events.js)를 누르면 커서가 있는 블록(본문 바로 아래 문단 · 제목 · 코드 칸, 목록이면 그 li — 아래 단계 목록은 뺌, 표면 그 칸)의 글자만 선택. 이미 그 블록이 다 선택됐거나 · 빈 줄이거나 · 여러 블록에 걸친 선택이면 브라우저 기본 전체 선택. 코드 칸은 끝 표시 "
+"을 빼고 선택. 선택이 생기면 회색 바탕은 사라진다(커서가 한 점일 때만 그림).
 - **여러 기기 저장 충돌** (`notes/conflict.js` + 서버 `routes/notes.ts` sync): 화면이 upsert마다 `base`(= sync.notes의 noteKey 7번째 값 = 마지막으로 서버와 맞춘 updatedAt, 새 note는 없음)를 보내고, 서버는 저장된 updatedAt ≠ base이고 제목 · 본문이 다르면 덮어쓰지 않고 응답 `conflicts`에 서버 내용을 돌려준다. 화면은 그 note를 `sync.hold`(묻는 동안 안 보냄, 상태 "저장 대기 · 충돌 확인")에 넣고 묻는다: **둘 다 남기기**(기본 · Esc — 서버 내용을 새 note "… (다른 기기)"로, 빈 문서도 title에 붙여 구분) / **내 것으로 덮어쓰기**. 둘 다 `sync.force`(base = 서버 updatedAt) + `sync.snapshot`(덮어쓰기 전 서버 내용을 버전 기록에 꼭 남김) 후 다시 저장. 편집 화면은 건드리지 않는다. 오프라인에서 고친 것을 합칠 때(`mergeOffline`)도 양쪽 다 바뀌었으면 예전처럼 시각으로 고르지 않고 base를 걸어 충돌로 묻는다. 다른 기기의 변경을 자동으로 불러오지는 않는다(창에 다시 들어올 때 새로 받기는 아직 없음).
 - **F5 = 지금 시각 넣기** (`insertNow()`, 모양 `2026-12-02 15:15`): 편집 중일 때만 가로채서 커서 위치(본문 · 제목 · 창 입력 칸)에 넣는다. 편집 중이 아니거나 Ctrl+F5면 브라우저 새로 고침 그대로.
 - **빠른 제목** (`autoHeading()`): 일반 문단 맨 앞에서 `# `/`## `/`### ` → 제목 1·2·3(h2·h3·h4). 바로 다음 Backspace면 `undoAutoHeading()`이 글자로 되돌린다. 문단 ↔ 제목은 `swapBlock()`이 새 요소로 직접 바꾼다(`execCommand('formatBlock')`은 바로 위가 코드 칸이면 커서를 코드 칸 안에 둬서 쓰지 않음). 제목 **끝**에서 Enter = 일반 빈 문단(`headingEnter()`, 내어쓰기만 이어 감 — 2026-12-08 사용자가 "제목 서식이 복사됨"을 버그로 봄), 제목 중간 Enter는 브라우저 그대로. 다른 마크다운 규칙(굵게 등)은 사용자가 "우선 제목만"이라고 해서 아직 없음. **제목 위 여백(padding-top)은 없앰**(2026-12-08 사용자 요청 — 제목이 되는 순간 글자가 아래로 튐, sheet.css h2 · h3 · h4. 앞 문단의 아래 여백 3.2mm만 남음. 이미 있는 문서도 쪽 나눔이 조금 달라질 수 있음).
@@ -263,9 +265,11 @@ $env:CI = "true"; npm run deploy   # 타입 검사 → vite build → 운영 D1 
 
 | PR #14 | 중고거래 멈춤: `features.ts` MARKET_ON = false (navbar 링크 · 배지 숨김, /market → /) |
 
-| PR #15 (`feature/code-blocks`, 머지 전) | 제목 끝 Enter → 일반 문단(`headingEnter()`), 빠른 제목이 formatBlock 대신 요소를 직접 바꿈(`swapBlock()`, 코드 칸 아래에서 커서가 코드 칸으로 튀던 문제), ``` 코드 칸 + Bash · TypeScript 색칠(`lib/highlight.js`, `editor/code-block.js`), 코드 칸 복사 버튼(`notes-ui/CodeCopy.tsx`), 편집 중 임시 저장 · 되살리기, 검색어 강조 · 찾은 장으로, 여러 기기 저장 충돌 경고(서버 sync에 base · conflicts), 커서 줄 회색 바탕(`notes-ui/CurrentLine.tsx`), 제목 위 여백 없앰 |
+| PR #15 | 제목 끝 Enter → 일반 문단(`headingEnter()`), 빠른 제목이 formatBlock 대신 요소를 직접 바꿈(`swapBlock()`, 코드 칸 아래에서 커서가 코드 칸으로 튀던 문제), ``` 코드 칸 + Bash · TypeScript 색칠(`lib/highlight.js`, `editor/code-block.js`), 코드 칸 복사 버튼(`notes-ui/CodeCopy.tsx`), 편집 중 임시 저장 · 되살리기, 검색어 강조 · 찾은 장으로, 여러 기기 저장 충돌 경고(서버 sync에 base · conflicts), 커서 줄 회색 바탕(`notes-ui/CurrentLine.tsx`), 제목 위 여백 없앰 |
 
-PR #14(2026-12-04 배포)까지 운영에 배포됨.
+| PR #16 | Ctrl+A = 커서가 있는 줄(블록)만 선택 → 한 번 더 전체 (`editor/select-block.js`, 노션식) |
+
+PR #16(2026-12-09 배포)까지 운영에 배포됨.
 프론트 전환 계획(사용자와 합의, 2026-12-04): ① Vite로 파일 나누기(완료) → ② React 19 + React Router 도입, notes 화면은 감싸서 `/`(완료, 커밋 전) → ③ `/market` 중고거래 검색 페이지(TanStack Query + 서버 `/api/market/*`, 사이트 약관 · robots.txt 먼저 확인) → ④ notes의 창 · 목록을 차례로 React로(시작함, ③ 서버는 사용자가 "우선 놔두라"고 해서 뒤로 미룸, 사이트는 당근 · 중고나라 · 번개장터 세 곳만). 편집기는 직접 만든 지금 코드를 유지(Tiptap · Lexical 쓰지 않음), CSS도 지금 그대로(Tailwind는 쓴다면 초기화 끄고 새 화면에만).
 
 ## 11. 남은 일 · 보류 목록 (사용자가 시키면, 2026-12-04 정리)
