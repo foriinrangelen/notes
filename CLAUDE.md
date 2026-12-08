@@ -3,7 +3,7 @@
 이 파일은 이전 Claude Code 세션이 끝나도 다음 세션이 같은 맥락으로 이어서 일할 수 있도록 정리한 인수인계 문서다.
 Claude Code는 이 폴더에서 세션을 열면 이 파일을 자동으로 읽는다. 내용이 실제 코드와 다르면 **코드가 맞다** — 확인 후 이 파일도 고친다.
 
-마지막 갱신: 2026-12-09 (브랜치 `feature/select-block`: Ctrl+A = 지금 줄만 선택 → 한 번 더 전체 — PR #16. 그 전 브랜치 `feature/code-blocks`: 제목 끝 Enter → 일반 문단, ``` 코드 칸 + Bash · TypeScript 색칠 · 복사 버튼, 편집 중 임시 저장, 검색어 강조, 여러 기기 저장 충돌 경고, 커서 줄 회색 바탕, 제목 위 여백 없앰 — PR #15, 2026-12-08 배포. 그 전: PR #11~#14 배포)
+마지막 갱신: 2026-12-09 (중고거래 페이지 · TanStack Query 전부 삭제(브랜치 `chore/remove-market`), Dependabot PR #1 · #2 머지. 그 전: Ctrl+A = 지금 줄만 선택 → 한 번 더 전체 — PR #16. 그 전 브랜치 `feature/code-blocks`: 제목 끝 Enter → 일반 문단, ``` 코드 칸 + Bash · TypeScript 색칠 · 복사 버튼, 편집 중 임시 저장, 검색어 강조, 여러 기기 저장 충돌 경고, 커서 줄 회색 바탕, 제목 위 여백 없앰 — PR #15, 2026-12-08 배포. 그 전: PR #11~#14 배포)
 
 ---
 
@@ -43,7 +43,7 @@ Claude Code는 이 폴더에서 세션을 열면 이 파일을 자동으로 읽�
 | 파일 | **Cloudflare Workers KV** (`notes-blobs`, 바인딩 `BLOBS`): 본문 이미지 · 프로필 이미지 · 파일 보관함 |
 | 메일 | Resend API (비밀번호 재설정). 운영에는 키가 **아직 없음** |
 | 예약 작업 | Cron Trigger `17 18 * * *` (UTC = 한국 03:17) |
-| 화면 | **Vite 8 + React 19 + React Router 8** (`web/`). React는 바깥 틀(navbar · 페이지 이동 · 새 페이지)만, notes 화면 안(편집기 · 목록 · 창)은 기존 순수 JS 모듈(`web/src/app/`)을 감싸서 그대로. `@cloudflare/vite-plugin`이 개발 중 Worker도 같은 주소(8787)에 띄움. TanStack Query 5(`/market` 데이터). 필요하면 Zustand |
+| 화면 | **Vite 8 + React 19 + React Router 8** (`web/`). React는 바깥 틀(navbar · 페이지 이동 · 새 페이지)만, notes 화면 안(편집기 · 목록 · 창)은 기존 순수 JS 모듈(`web/src/app/`)을 감싸서 그대로. `@cloudflare/vite-plugin`이 개발 중 Worker도 같은 주소(8787)에 띄움. 필요하면 Zustand |
 
 Node 22 이상. TypeScript 7.
 
@@ -69,18 +69,14 @@ notes/
 │  ├─ public/sw.js            서비스 워커 (캐시 이름 knotes-shell-v4)
 │  ├─ public/favicon.png      탭 아이콘 64px + apple-touch-icon.png 180px (로고와 같은 사진, index.html <link>)
 │  ├─ public/logo.jpg         navbar 왼쪽 위 로고 (2026-12-04 사용자가 준 얼굴 사진을 160px 정사각형 JPEG로 자름, CSS로 36px 사각, 모서리 4px)
-│  ├─ public/logos/           당근 · 중고나라 · 번개장터 공식 사이트 아이콘 (2026-12-04 사용자 허락 후 받음, 출처는 sites.tsx 주석. 상표는 각 회사 것)
 │  ├─ public/_headers         보안 헤더 + "/", "/index.html", "/sw.js" no-cache, "/assets/*" 1년 캐시
 │  └─ src/
 │     ├─ main.tsx             시작점: ① import './app/index.js'(notes 코드 실행) ② React 그리기
-│     ├─ features.ts          기능 켜고 끄기 (MARKET_ON = false: 중고거래 멈춤)
-│     ├─ App.tsx              BrowserRouter + navbar + 주소별 페이지 (/ notes, /market, /s/:token, 그 밖 → /)
+│     ├─ App.tsx              BrowserRouter + navbar + 주소별 페이지 (/ notes, /s/:token, 그 밖 → /)
 │     ├─ components/TopNav.tsx  위쪽 navbar (NavLink → aria-current)
 │     ├─ pages/NotesPage.tsx  빈 div에 notes 화면(.app)을 옮겨 보여 줌 (React 자식 넣지 말 것)
-│     ├─ pages/MarketPage.tsx 중고거래 모아보기: 키워드 탭(추가 · 삭제 · +N) · 수집 상태 · [피드 | 숨긴 글] · [카드 | 목록] · NEW · "12/4 09:12 · 4분 전" · 누르면 원문 판매글(새 탭, safeUrl로 그 사이트 https만). TanStack Query로 1분마다 다시 불러옴
-│     ├─ pages/market/        types.ts(API 약속: /api/market/keywords · :id/seen · items · :id/hidden), api.ts(부르기 + USE_MOCK 가짜 API — 지금 true, localStorage), queries.ts(useKeywords · useMarketNewCount — 페이지와 navbar가 캐시 공유), sites.tsx(사이트 · 로고 · 검색 주소 · safeUrl)
 │     ├─ notes-ui/            notes 화면 안에서 React로 옮긴 것 (④): NotesSlots.tsx(알림판 구독 → portal), Modal.tsx(창 틀 · LegacyIcon · UploadIcon · focusOnMount), HistoryDialog · ShareDialog · CloudDialog · AvatarDialog · PageSetupDialog(창), TrashView(휴지통 화면), ZoomControl([− 100% +]), MoreMenu(⋯ 메뉴), AcctMenu(계정 메뉴), AuthScreen(로그인 화면), CodeCopy(코드 칸 복사 버튼), CurrentLine(커서 줄 회색 바탕), geometry.ts(`visibleBox()`), legacy.ts(기존 JS 함수에 타입 붙이는 한곳)
-│     ├─ styles/              index.css가 base → layout → sheet → nav → market → responsive → print 순서로 @import
+│     ├─ styles/              index.css가 base → layout → sheet → nav → responsive → print 순서로 @import
 │     └─ app/                 notes 앱 (예전 단일 파일의 스크립트를 섹션별로 나눈 것, 9장). index.js = 모듈을 예전 순서대로 import, bridge.js = React 연결
 └─ src/                       서버
    ├─ index.ts                진입점: 미들웨어(CSRF·로그인), 라우트 연결, 프로필 이미지 처리, /img /av /s 라우트, scheduled
@@ -193,11 +189,10 @@ $env:CI = "true"; npm run deploy   # 타입 검사 → vite build → 운영 D1 
 - `editor/` paste.js(붙여넣기 → 그 줄 서식에 맞춤), editor.js, toolbar.js(`FMTBAR` · `MARGIN_CONTROL` · `numCombo()`), size-input.js(글자 크기 · 줄 간격 직접 입력), edit-layout.js(점선 · `layoutSide()` · `pageStartEl()`), insert-now.js(F5), **history.js**(편집 기록), quick-input.js(빠른 제목 · 제목 끝 Enter · 내어쓰기), code-block.js(``` 코드 칸), select-block.js(Ctrl+A 줄 선택), table-bar.js, font-size.js, insert-image.js, table.js, image-resize.js
 - 모듈 규칙: 여러 파일이 **값을 바꾸는** 변수는 `core/store.js`의 `S` 객체 속성이다(`S.notes`, `S.carIdx`, `S.currentUser`, `S.config` …). ES 모듈은 다른 파일의 `let`에 대입할 수 없어서. 읽기만 하는 값 · 함수는 그냥 export/import.
 - **불러오는 순간(최상위 코드에서) 다른 파일의 값을 쓰면** 그 값은 import가 없는 파일(base.js, icons.js, page-settings.js, store.js)에 둔다. 모듈끼리 서로 import하는 고리 때문에 아직 실행 안 된 파일의 `const`를 읽으면 "Cannot access 'X' before initialization"으로 화면 전체가 멈춘다(처음 나눌 때 `ICON`에서 겪음). 함수는 hoisting되어 괜찮다.
-- **React 감싸기 (2단계)**: `main.tsx`가 notes 코드(`app/index.js`)를 먼저 실행하고 React를 그린다. `App.tsx`가 `<Activity mode={notes면 visible, 아니면 hidden}><NotesPage/></Activity>`로 notes를 **항상 붙여 둔 채 숨기기만** 한다(편집 중 내용 · 편집 기록 · 커서 유지). `NotesPage`의 useEffect → `bridge.js` `showNotes(host)`(index.html의 `.app`을 host div로 appendChild, hidden 해제, resize 이벤트로 A4 크기 다시 맞춤), 정리 함수 → `hideNotes()`(이미지 선택 상자 · 색 고르기 · 오른쪽 클릭 메뉴 · 계정 메뉴 닫고 hidden). `.app`은 React가 만들지 않으므로 다시 만들어지지 않는다. 주소가 바뀔 때마다 `setCurrentPage()`가 `document.body.dataset.page`(notes | market | share)를 넣고, global-events.js가 notes가 아니면 notes 단축키(Enter, F5, ← → 등)를 쓰지 않는다. 공유 화면(/s/:token)은 React가 아무것도 그리지 않고 기존 코드(share-view.js)가 그린다.
+- **React 감싸기 (2단계)**: `main.tsx`가 notes 코드(`app/index.js`)를 먼저 실행하고 React를 그린다. `App.tsx`가 `<Activity mode={notes면 visible, 아니면 hidden}><NotesPage/></Activity>`로 notes를 **항상 붙여 둔 채 숨기기만** 한다(편집 중 내용 · 편집 기록 · 커서 유지). `NotesPage`의 useEffect → `bridge.js` `showNotes(host)`(index.html의 `.app`을 host div로 appendChild, hidden 해제, resize 이벤트로 A4 크기 다시 맞춤), 정리 함수 → `hideNotes()`(이미지 선택 상자 · 색 고르기 · 오른쪽 클릭 메뉴 · 계정 메뉴 닫고 hidden). `.app`은 React가 만들지 않으므로 다시 만들어지지 않는다. 주소가 바뀔 때마다 `setCurrentPage()`가 `document.body.dataset.page`(notes | share)를 넣고, global-events.js가 notes가 아니면 notes 단축키(Enter, F5, ← → 등)를 쓰지 않는다. 공유 화면(/s/:token)은 React가 아무것도 그리지 않고 기존 코드(share-view.js)가 그린다.
 - **React로 옮기기 (④, 진행 중)**: 편집기 · 쪽 나눔 · 캐러셀 · 출력은 옮기지 않고, 창 · 메뉴 · 목록을 하나씩 `web/src/notes-ui/`로 옮긴다. 데이터의 주인은 그대로 기존 코드(`S`, `state`) — React는 읽고, 바꿀 때는 기존 함수(restoreNote 등)를 부른다. 연결은 **알림판 `app/ui/react-slots.js`**(import 없음, 자리 5개: modal · main · zoom · menu(⋯ `more` · 계정 `acct`) · auth): 기존 코드가 `openReactModal(kind, props)`(ui/modal.js) · `setMainSlot({kind, el, rev})` · `setZoomSlot(...)` · `setMenuSlot(...)`를 적으면 `NotesSlots`(App.tsx에 항상 있음)가 portal로 그린다. 창이 닫혀도 계속 돌아야 하는 것(파일 올리기 대기열)은 기존 코드에 두고 작은 알림(`subscribeCloud` · `getCloudRev`)으로 React에 알린다. `closeModal()` · `modalOpen()`은 React 창도 본다(Esc · F5 · 단축키 막기가 그대로 동작). 휴지통은 `renderTrash()`가 #main에 `#trashRoot`(`.react-slot` = display: contents)를 두고 rev를 올린다 → 기존 `render()`가 불리면 React가 다시 그림, `renderMain()`이 다른 화면으로 갈 때 자리를 내린다. React 컴포넌트는 기존 함수를 `legacy.ts`를 거쳐서만 쓴다. 클래스 이름을 기존과 같게 해서 CSS는 그대로. 옮긴 것: 창 5개 전부(버전 기록 · 공유 링크 · 파일 보관함 · 프로필 이미지 · 머리글/바닥글 — 예전 HTML 창 `#modal` · `openModal()` · `#cloudFile` · `#avatarFile`은 지움, 파일 입력은 각 창 안에), 휴지통 화면, 화면 크기 버튼(`#zoomSlot` 자리, 배율 계산 fit() · Ctrl+휠은 JS), 보기 막대 ⋯ 메뉴(`closeCtx()`가 오른쪽 클릭 메뉴와 함께 닫음, `ctxOpen()`), 계정 메뉴(`openAcctMenu()` · `acctMenuOpen()` · `closeAcctMenu()`, 항목은 기존 `onAcct(act)` 실행, 계정 버튼 자체는 JS 그대로 `updateAccount()`), 로그인 화면(`showAuth(mode, message, ok)` → auth 자리, rev가 key라 다시 부르면 입력 칸 처음부터. 입력 확인 · 오류 · 흔들기 · 로그인↔가입↔찾기 이동은 React, 서버 요청은 login.js `signIn` · `requestPasswordReset` · `resetPassword`, 성공하면 기존 코드가 `enterApp()`으로 화면을 내림. 예전 `#auth` · `#acctMenu` HTML은 지움). 머리글/바닥글 창의 Enter = 적용은 창이 직접 처리(global-events.js에서 뺌). 개발 모드는 StrictMode라 effect가 붙었다 떼었다 다시 붙는다 → "창이 살아 있나" ref는 붙을 때 true로 다시 넣을 것(프로필 창에서 겪음). React의 `autoFocus`는 div에 안 되므로 `ref={focusOnMount}`. 다음 후보: note 목록(가장 어려움, 이때 알림 붙은 저장소를 도입). 로그인 화면 시험은 admin을 로그아웃하지 않고 `import('/src/app/account/login.js')`로 `showAuth()` · `sessionExpired()`를 부르고, 로그인 · 재설정 요청은 fetch를 가로채 가짜 응답(성공이면 get-session의 admin user)으로 했다(쿠키가 바뀌지 않음).
-- **위쪽 navbar** (`components/TopNav.tsx`, `styles/nav.css`, 높이 `--nav-h` 44px → `.app` 높이 = 화면 − 44px): 로고(얼굴 사진 `logo.jpg`, 예전 문서 아이콘 대신 · /) · **NOTES**(사용자 요청으로 대문자, navbar에서만) · 중고거래 **+N 배지**(모든 키워드의 새 글 수 합 = `newCount`, 1분마다 갱신, notes 화면에 있어도 늘어남, 로그인 화면에서는 부르지 않음). React Router `NavLink`가 지금 링크에 `aria-current="page"` → 주황 밑줄. 로그인 화면(`body.locked`)에서는 숨기고 공유 화면에서는 그리지 않는다. 출력에는 안 나온다.
-- **중고거래 멈춤** (2026-12-04 사용자: "일단 스탑, 나중에 디벨롭할 때 다시 말할게"): `web/src/features.ts` `MARKET_ON = false` → navbar 링크 · +N 배지(1분마다 불러오기) 숨김, `/market`은 / 로 보냄. 코드(MarketPage · pages/market/)와 서버 PAGES의 '/market'은 그대로. 다시 켤 때는 true로만 바꾸면 된다.
-- **새 페이지 추가** = `App.tsx`의 `pageOf()` · `<Routes>` + `components/TopNav.tsx`의 `LINKS` + `pages/새페이지.tsx` + 서버 `src/index.ts` PAGES(그 주소로 바로 들어와도 index.html을 내보내게). `/market`은 화면까지 있고 데이터는 가짜 API(`market/api.ts` USE_MOCK)다. 사용자 결정(2026-12-04): 검색 화면이 아니라 **워커(Cron)가 키워드별로 자동 수집 → 화면은 API에서 읽어 자동 표시**, 키워드는 화면에서 추가/삭제(서버 저장), 숨기기(숨긴 글 공간 따로), 새 글 표시(기준 시각 seenAt도 서버 저장 — 피드를 열면 바로 저장해서 배지가 줄고, 화면의 NEW는 열기 전 기준으로 유지), 자동 새로 고침, 시각 + 몇 분 전, 카드/목록 보기, navbar 배지 +N, 글을 누르면 원문 판매글(예시 데이터는 그 사이트의 키워드 검색 결과). 서버를 만들면 `types.ts`의 주소 · 모양대로 구현하고 USE_MOCK = false (수집 전에 세 사이트 약관 · robots.txt 확인). 새 페이지는 React로 만든다 (CSS는 `.route-page` 틀, Tailwind는 쓴다면 preflight 끄고).
+- **위쪽 navbar** (`components/TopNav.tsx`, `styles/nav.css`, 높이 `--nav-h` 44px → `.app` 높이 = 화면 − 44px): 로고(얼굴 사진 `logo.jpg`, 예전 문서 아이콘 대신 · /) · **NOTES**(사용자 요청으로 대문자, navbar에서만). React Router `NavLink`가 지금 링크에 `aria-current="page"` → 주황 밑줄. 로그인 화면(`body.locked`)에서는 숨기고 공유 화면에서는 그리지 않는다. 출력에는 안 나온다.
+- **새 페이지 추가** = `App.tsx`의 `pageOf()` · `<Routes>` + `components/TopNav.tsx`의 `LINKS` + `pages/새페이지.tsx` + 서버 `src/index.ts` PAGES(그 주소로 바로 들어와도 index.html을 내보내게). (지금은 notes · 공유 화면뿐, PAGES는 빈 배열.) 새 페이지는 React로 만든다 (CSS는 `.route-page` 틀, Tailwind는 쓴다면 preflight 끄고).
 
 핵심 요소:
 - **보기 화면 위쪽 막대**: 뒤로, 쪽수, 저장 상태, [캐러셀 | 아래로], 편집, 기록 · 공유 · 삭제 · PDF(`.tb-more`), ⋯(`.more-btn`), 출력. 오른쪽 화면(`.main`, `container: main`) 폭이 **860px 이하**면 container query로 `.tb-more`를 숨기고 ⋯를 보인다 → `moreMenu()`(list/menus.js) → React `MoreMenu.tsx`(버튼 아래 오른쪽 맞춤, 다시 누르면 · 바깥 클릭 · Esc로 닫힘). 359px 이하면 쪽수 글자도 숨김. 휴지통 막대는 560px 이하에서 개수 글자 숨김 · "삭제" · "비우기"로 짧게(.btn-label). 좁은 화면 목록은 `.app { grid-template-columns: minmax(0, 1fr) }`(띄어쓰기 없는 긴 제목이 화면을 넓히던 것 고침). 2026-12-04 사용자가 ⋯ 더보기 방식을 고름. 320 · 360 · 375 · 600 · 760 · 1024 · 1280px에서 가로 넘침 없음 확인.
@@ -263,27 +258,24 @@ $env:CI = "true"; npm run deploy   # 타입 검사 → vite build → 운영 D1 
 
 | PR #13 | 붙여넣기가 붙여넣는 줄의 서식을 따름 (글만 있으면 글자만, 표 · 이미지는 구조만 남기고 크기 · 색 지움) |
 
-| PR #14 | 중고거래 멈춤: `features.ts` MARKET_ON = false (navbar 링크 · 배지 숨김, /market → /) |
+| PR #14 | 중고거래 멈춤 (2026-12-09에 중고거래 코드 전부 삭제) |
 
 | PR #15 | 제목 끝 Enter → 일반 문단(`headingEnter()`), 빠른 제목이 formatBlock 대신 요소를 직접 바꿈(`swapBlock()`, 코드 칸 아래에서 커서가 코드 칸으로 튀던 문제), ``` 코드 칸 + Bash · TypeScript 색칠(`lib/highlight.js`, `editor/code-block.js`), 코드 칸 복사 버튼(`notes-ui/CodeCopy.tsx`), 편집 중 임시 저장 · 되살리기, 검색어 강조 · 찾은 장으로, 여러 기기 저장 충돌 경고(서버 sync에 base · conflicts), 커서 줄 회색 바탕(`notes-ui/CurrentLine.tsx`), 제목 위 여백 없앰 |
 
 | PR #16 | Ctrl+A = 커서가 있는 줄(블록)만 선택 → 한 번 더 전체 (`editor/select-block.js`, 노션식) |
 
+| `chore/remove-market` | 중고거래 페이지 전부 삭제(MarketPage · pages/market/ · features.ts · market.css · public/logos/ · navbar 배지 · 서버 PAGES '/market'), TanStack Query 제거 |
+| PR #1 · #2 (Dependabot) | GitHub Actions `actions/checkout` · `actions/setup-node` v4 → v7 |
+
 PR #16(2026-12-09 배포)까지 운영에 배포됨.
-프론트 전환 계획(사용자와 합의, 2026-12-04): ① Vite로 파일 나누기(완료) → ② React 19 + React Router 도입, notes 화면은 감싸서 `/`(완료, 커밋 전) → ③ `/market` 중고거래 검색 페이지(TanStack Query + 서버 `/api/market/*`, 사이트 약관 · robots.txt 먼저 확인) → ④ notes의 창 · 목록을 차례로 React로(시작함, ③ 서버는 사용자가 "우선 놔두라"고 해서 뒤로 미룸, 사이트는 당근 · 중고나라 · 번개장터 세 곳만). 편집기는 직접 만든 지금 코드를 유지(Tiptap · Lexical 쓰지 않음), CSS도 지금 그대로(Tailwind는 쓴다면 초기화 끄고 새 화면에만).
+프론트 전환 계획(사용자와 합의, 2026-12-04): ① Vite로 파일 나누기(완료) → ② React 19 + React Router 도입, notes 화면은 감싸서 `/`(완료, 커밋 전) → ④ notes의 창 · 목록을 차례로 React로(시작함). (③ `/market` 중고거래 페이지는 2026-12-09 사용자 요청으로 **전부 삭제** — 당근 · 번개장터 약관이 크롤러 수집을 금지하고 중고나라도 정보 복제를 금지해서 자동 수집이 어려웠다. 다시 만들자고 하면 이 점부터 말할 것.) 편집기는 직접 만든 지금 코드를 유지(Tiptap · Lexical 쓰지 않음), CSS도 지금 그대로(Tailwind는 쓴다면 초기화 끄고 새 화면에만).
 
 ## 11. 남은 일 · 보류 목록 (사용자가 시키면, 2026-12-04 정리)
 
-**A. 지금 브랜치 마무리** (`feature/vite-split`, 624ed99 이후 전부 커밋 전)
-- 커밋 → 푸시 + PR은 한 번에(사용자: "푸쉬와 pr은 한번에 하자 나중에") → 머지 → 배포. 배포하면 운영 화면이 Vite · React 버전으로 바뀌고 서비스 워커가 v3 → v4.
-
 **B. 진행 중인 계획**
-- ③ `/market` 서버 (**화면도 지금 멈춤**, `features.ts` MARKET_ON = false — 사용자가 다시 말할 때까지): 세 사이트(당근 · 중고나라 · 번개장터만) 약관 · robots.txt 확인 → D1 테이블 + `/api/market/*`(`types.ts`대로) → `USE_MOCK = false` → Cron 수집기(요청 50개/회 한도 → 키워드 약 16개). 사용자가 "우선 놔두라"고 함.
 - ④ React로 옮기기 다음 후보: note 목록(알림 붙은 저장소 도입). 창 · 휴지통 · 화면 크기 버튼 · ⋯ 메뉴 · 계정 메뉴 · 로그인 화면은 끝남.
 
 **C. 사용자가 고르기만 하면 되는 것**
-- Dependabot PR #1, #2 (actions/checkout, setup-node 4→7) 머지 여부.
-- 머지된 원격 브랜치(`feature/page-settings-avatar`, `chore/claude-config`, `feature/cloud-files`) 지우기.
 - CSP의 `script-src 'unsafe-inline'` 빼기 (빌드 후 인라인 스크립트 없음, `_headers`와 `src/index.ts` 두 곳).
 - `npm install` 때 esbuild · workerd 설치 스크립트 차단 경고 — 허용할지.
 - 오프라인으로 시작한 뒤 연결되면 서버의 최신 데이터를 다시 불러오지 않음(로컬 변경을 보내기만 함) — 확인 · 고칠지.
@@ -297,7 +289,6 @@ PR #16(2026-12-09 배포)까지 운영에 배포됨.
 **E. 아이디어** (사용자가 "있으면 좋을 기능은 만들지 말라"고 함 → 먼저 묻고 시킨 것만)
 - 나머지 마크다운식 빠른 입력(`**굵게**`, `> 인용`, `---`, 마크다운 붙여넣기) — 사용자가 "우선 제목만"이라고 함.
 - 고르기 목록에 기본값 표시 ("1.3 (기본)" 등) — 도구 막대가 1440px에서도 두 줄이 될 수 있어 보류.
-- 중고거래 사이트 추가(하드웨어: 퀘이사존 · 쿨엔조이 · 뽐뿌 장터, 약관 확인 필요) — 사용자가 "우선 세 곳만"이라고 함.
 - 글꼴 고르기, 목차 자동 생성, 문서 템플릿, 찾기·바꾸기, 정렬 단축키, 회원 탈퇴(KV 파일도 삭제), 이메일 인증.
 
 ## 12. 알아 둘 함정

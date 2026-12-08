@@ -8,7 +8,7 @@
  *  - beforeunload: 저장 안 한 편집 · 서버에 못 보낸 변경이 있으면 떠나기 전에 묻는다
  *  - resize: A4 크기 다시 맞추기
  *
- *  주의: 이 앱에는 notes 말고 다른 페이지(/market …)도 있다.
+ *  주의: 이 앱에는 notes 말고 다른 페이지(공유 화면 /s/… 등)도 있다.
  *        notes 단축키는 document.body.dataset.page === "notes"일 때만 동작하게 막아 두었다
  *        (값은 React App.tsx → app/bridge.js setCurrentPage()가 넣는다).
  * ========================================================================== */
@@ -42,7 +42,7 @@ $('#dlg').addEventListener('click', (e) => {
 
 document.addEventListener('keydown', (e) => {
   // F5: 편집 중이면 새로 고침 대신 지금 시각을 넣는다. 편집 중이 아니면 브라우저 새로 고침 그대로 (Ctrl+F5도 그대로)
-  if (e.key === 'F5' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && state.editing && !document.body.classList.contains('locked') && document.body.dataset.page !== 'market') {
+  if (e.key === 'F5' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && state.editing && !document.body.classList.contains('locked') && document.body.dataset.page === 'notes') {
     e.preventDefault();
     insertNow();
     return;

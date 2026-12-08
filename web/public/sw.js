@@ -45,7 +45,7 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
 
-  // 화면 열기 (/, /market, /?reset=..., /s/<공유 링크>) — 모두 같은 index.html
+  // 화면 열기 (/, /?reset=..., /s/<공유 링크>) — 모두 같은 index.html
   if (req.mode === 'navigate') {
     e.respondWith((async () => {
       try {
