@@ -6,11 +6,17 @@
 
 ```
 브라우저 ──https──▶ Cloudflare Worker "notes"
-                     ├─ 화면: knowledge-notes/index.html (정적 파일, 무료·무제한)
+                     ├─ 화면: web/ 을 Vite로 빌드한 dist/client (정적 파일, 무료·무제한)
                      ├─ 서버: src/index.ts  (Hono, TypeScript)
-                     │    ├─ /api/auth/*  Better Auth (가입·로그인·세션·비밀번호 변경)
-                     │    └─ /api/data, /api/sync  메모 불러오기·저장 (로그인 필요)
-                     └─ DB:   D1 "notes-db" (Drizzle ORM, 마이그레이션은 migrations/)
+                     │    ├─ /api/auth/*  Better Auth (가입·로그인·세션·비밀번호 변경·재설정)
+                     │    ├─ /api/data, /api/sync, /api/notes/*  메모·버전 기록·공유 링크 (로그인 필요)
+                     │    ├─ /api/images, /img/:id, /av/:id  본문 이미지 올리기·보기, 프로필 이미지
+                     │    ├─ /api/files  파일 보관함 (올리기·목록·내려받기·삭제)
+                     │    └─ /api/config, /api/password-reset, /api/public/share/:token  (로그인 불필요)
+                     ├─ DB:   D1 "notes-db" (Drizzle ORM, 마이그레이션은 migrations/)
+                     ├─ 파일:  KV "notes-blobs" (본문 이미지 · 프로필 이미지 · 파일 보관함)
+                     ├─ 메일: Resend API (비밀번호 재설정 메일)
+                     └─ 매일 03:17(한국 시각) 정리 작업: 30일 지난 휴지통, 안 쓰는 이미지, 만료 토큰
 ```
 
 | 파일 | 역할 |
@@ -19,12 +25,18 @@
 | `src/index.ts` | Hono 앱: 라우팅, 출처(CSRF) 확인, 로그인 확인 |
 | `src/auth/index.ts` | Better Auth 설정 (아이디 로그인, 세션, 시도 제한) |
 | `src/auth/password.ts` | 비밀번호 해시 (PBKDF2) |
-| `src/routes/notes.ts` | 메모 API |
+| `src/routes/notes.ts` | 메모 API (저장·버전 기록·공유 링크) |
+| `src/routes/images.ts` | 본문 이미지 (KV) |
+| `src/routes/files.ts` | 파일 보관함 (KV) |
+| `src/routes/public.ts` | 로그인 없이 쓰는 API (설정, 비밀번호 재설정 요청, 공유 링크 읽기) |
+| `src/jobs/cleanup.ts` | 매일 도는 정리 작업 (Cron Trigger) |
+| `src/mail.ts` | 메일 보내기 (Resend). 키가 없으면 로컬에서는 터미널에 링크를 찍는다 |
 | `src/db/schema.ts` | Drizzle 스키마 (Better Auth 테이블 + 메모 테이블) |
 | `migrations/` | `drizzle-kit generate`로 만든 SQL. wrangler가 D1에 순서대로 한 번씩 적용 |
 | `worker-configuration.d.ts` | `npm run cf-typegen`으로 만드는 env 타입 (wrangler.jsonc를 바꾸면 다시 생성) |
 | `.dev.vars` | 로컬 전용 비밀값 (Git에 올리지 않음) |
-| `knowledge-notes/` | 화면 파일. `_headers`는 보안 헤더 |
+| `web/` | 화면 원본 (Vite + React). `index.html`, `src/`(React `main.tsx` · `App.tsx` · `pages/`, notes 코드 `app/`, CSS `styles/`), `public/`(`_headers` 보안 헤더, `sw.js` 오프라인용 서비스 워커), `tsconfig.json`(React 타입 검사) |
+| `vite.config.js` | 화면 빌드 · 개발 서버 설정 (`@cloudflare/vite-plugin`으로 Worker도 함께 띄움) |
 | `.dev.vars.example` | `.dev.vars` 예시 (저장소에 올라가는 건 이쪽) |
 | `.github/workflows/ci.yml` | PR·브랜치 push 때 검사 (타입·배포 점검·마이그레이션 누락) |
 | `.github/workflows/deploy.yml` | `main`에 병합되면 자동 배포 |
@@ -35,7 +47,8 @@
 - **비밀번호 해시**: Web Crypto PBKDF2-SHA256, 사용자별 salt. 저장 형식 `pbkdf2_sha256$반복횟수$salt$hash`.
   무료 플랜 CPU 한도(요청당 10ms)에 맞춰 반복 횟수 **50,000**(`PASSWORD_ITERATIONS`). 유료 플랜이면 100,000으로 올리는 것을 권장 (예전 비밀번호도 그대로 확인됨).
 - **세션**: `HttpOnly; SameSite=Lax` 쿠키(https에서는 `Secure` + `__Secure-` 접두사). 30일, 쓰는 동안 하루마다 연장. "자동 로그인"을 끄면 브라우저를 닫을 때 끝남.
-- **시도 제한** (DB에 기록): 로그인 15분에 10회, 가입 1시간에 10회, 비밀번호 변경 15분에 10회, 그 밖의 인증 요청 1분에 100회 (IP 기준, Cloudflare의 `cf-connecting-ip`).
+- **시도 제한** (DB에 기록): 로그인 15분에 10회, 가입 1시간에 10회, 비밀번호 변경 15분에 10회, 재설정 메일 요청 1시간에 5회, 재설정 15분에 10회, 그 밖의 인증 요청 1분에 100회 (IP 기준, Cloudflare의 `cf-connecting-ip`).
+- **비밀번호 재설정**: 메일의 링크는 1시간 동안 한 번만 쓸 수 있고, 바꾸면 모든 기기의 로그인이 끝난다. 요청 화면은 가입 여부와 상관없이 같은 안내를 보여 준다.
 - **출처 확인**: 다른 사이트에서 온 POST는 403. 메모 저장은 전용 헤더(`X-Requested-With: knotes`)도 요구.
 
 ---
@@ -64,14 +77,35 @@ $b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create
 이 값은 잃어버려도 되지만 **바꾸면 모든 사용자가 다시 로그인해야** 합니다. 파일이나 채팅에 붙여 넣지 마세요.
 (로컬 개발용 값은 `.dev.vars`에 따로 있습니다.)
 
+### 1-3a. 파일 저장소(KV) 만들기 (한 번만)
+본문 이미지 · 프로필 이미지 · 파일 보관함은 Workers KV에 저장합니다. 무료 플랜 그대로, 결제 수단 없이 쓸 수 있습니다.
+```powershell
+npx wrangler kv namespace create notes-blobs
+```
+- 나온 `id`를 `wrangler.jsonc`의 `kv_namespaces` → `BLOBS`의 `id`에 넣습니다. (이 저장소의 id는 이미 들어 있습니다)
+- 키: `img/<id>` 본문 이미지, `av/<id>` 프로필 이미지, `file/<userId>/<id>` 파일 보관함
+- 무료 한도: 저장 1GB, 쓰기·삭제 하루 1,000번, 읽기 하루 10만 번, 값 하나 25MB.
+  그래서 사용자 한 명당 이미지 200MB, 파일 보관함 700MB(파일 하나 25MB)로 제한합니다.
+- KV는 전 세계에 퍼지는 데 최대 1분쯤 걸려서, 올린 직후 먼 지역의 다른 기기에서는 잠깐 안 보일 수 있습니다.
+
+### 1-3b. 메일 보내기 설정 (비밀번호 찾기, 선택)
+[Resend](https://resend.com)에서 API 키를 만들어 넣습니다.
+```powershell
+npx wrangler secret put RESEND_API_KEY
+```
+- 키가 없으면 로그인 화면에 "비밀번호를 잊으셨나요?"가 나오지 않습니다 (나머지 기능은 그대로).
+- 보내는 주소는 `wrangler.jsonc`의 `MAIL_FROM`. 기본값 `onboarding@resend.dev`는 **Resend 계정 본인 메일로만** 보낼 수 있으므로, 다른 사용자에게 보내려면 Resend에서 내 도메인을 인증하고 `MAIL_FROM`을 `"Notes <no-reply@내도메인>"`으로 바꿉니다.
+- 로컬(`npm run dev`)에서는 키 없이도 재설정 링크가 터미널에 찍혀서 시험해 볼 수 있습니다.
+
 ### 1-4. 배포
 ```powershell
 npm run deploy
 ```
 `npm run deploy`는 차례로
 1. `tsc --noEmit` — 타입 검사
-2. `wrangler d1 migrations apply notes-db --remote` — 아직 적용 안 된 DB 변경만 적용
-3. `wrangler deploy` — 화면과 서버 코드 업로드
+2. `vite build` — 화면(`web/`)을 `dist/client`로 빌드
+3. `wrangler d1 migrations apply notes-db --remote` — 아직 적용 안 된 DB 변경만 적용
+4. `wrangler deploy` — 화면과 서버 코드 업로드
 
 끝나면 `https://notes.<계정 하위 도메인>.workers.dev` 주소가 출력됩니다.
 
@@ -112,6 +146,13 @@ npm run deploy
 
 이미 적용된 마이그레이션 파일은 **고치지 않습니다**. 데이터를 지우는 변경(DROP 등)은 배포 전에 5장의 백업을 먼저 받습니다.
 Better Auth 플러그인을 추가하면 필요한 칼럼·테이블을 `schema.ts`에 함께 추가해야 합니다(플러그인 문서의 Schema 항목 참고).
+
+### 2-3a. 정리 작업(Cron) 시험하기
+```powershell
+npm run dev
+```
+그다음 `http://localhost:8787/cdn-cgi/handler/scheduled` 를 열면 정리 작업이 한 번 돌고 터미널에 결과가 찍힙니다.
+운영에서는 대시보드 → Workers & Pages → `notes` → Settings → Triggers에서 일정을 확인합니다.
 
 ### 2-4. wrangler.jsonc를 바꿨을 때
 바인딩이나 `vars`를 바꿨다면 env 타입을 다시 만듭니다.
@@ -193,8 +234,7 @@ DB 전체(계정·메모 포함)를 SQL로 받습니다. 개인정보가 들어 
 
 ## 6. 다음 단계 후보
 
-- **비밀번호 찾기·이메일 인증**: 이메일 발송 서비스(Resend 등)를 연결하고 Better Auth의 `sendResetPassword` / `emailVerification` 설정 추가 (가입 때 이메일을 이미 받고 있음)
-- **회원 탈퇴**: Better Auth `user.deleteUser` 설정 + 화면
-- **이미지 저장소 분리**: 지금은 이미지가 메모 본문에 들어가 메모 하나가 약 1.9MB로 제한됨 → R2로 옮기면 해결
+- **이메일 인증**: 메일 발송은 연결되어 있으므로 Better Auth `emailVerification` 설정만 추가하면 됨
+- **회원 탈퇴**: Better Auth `user.deleteUser` 설정 + 화면 (KV의 이미지·파일도 함께 지우기)
 - **동시 편집 충돌 처리**: 두 기기에서 같은 메모를 동시에 고치면 나중에 저장한 쪽이 남음
-- **React 전환**: 화면만 바꾸고 `/api/*`는 그대로 사용. 로그인은 `better-auth/react`의 `createAuthClient`(+ `usernameClient` 플러그인)로 같은 주소를 부르면 됨. 빌드 결과 폴더를 `wrangler.jsonc`의 `assets.directory`로 지정
+- **React로 더 옮기기**: 바깥 틀(navbar · 페이지 이동)은 React로 바뀌었다. notes 안쪽(창 · 목록)을 옮길 때도 `/api/*`는 그대로 사용. 로그인을 React로 옮긴다면 `better-auth/react`의 `createAuthClient`(+ `usernameClient` 플러그인)로 같은 주소를 부르면 됨

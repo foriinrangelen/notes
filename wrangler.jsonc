@@ -1,9 +1,11 @@
 // ============================================================================
 //  Cloudflare Workers 배포 설정 (wrangler가 읽는 파일)
 // ============================================================================
-//  - 화면: knowledge-notes/ 폴더를 정적 파일로 배포 (요청 수 제한 없이 무료)
+//  - 화면: web/ 을 Vite로 빌드한 파일을 정적 파일로 배포 (요청 수 제한 없이 무료)
 //  - 서버: src/index.ts (Hono + Better Auth) 가 /api/* 요청을 처리
 //  - DB:   D1 데이터베이스 "notes-db" (Drizzle 마이그레이션: migrations/)
+//  - 파일:   KV "notes-blobs" (본문 이미지 · 프로필 이미지 · 파일 보관함)
+//  - 정리 작업: 매일 한 번 cron (휴지통 30일 지난 note, 쓰이지 않는 이미지, 만료된 토큰 정리)
 //
 //  이 파일을 고친 뒤에는 `npm run cf-typegen`으로 env 타입(worker-configuration.d.ts)을 다시 만든다.
 //  배포 절차는 DEPLOY.md 참고.
@@ -13,6 +15,11 @@
 
   // Worker 이름. 배포 주소가 https://notes.<계정 하위 도메인>.workers.dev 가 된다
   "name": "notes",
+
+  // https://notes.<계정 하위 도메인>.workers.dev 주소를 켠다 (내 도메인을 연결한 뒤 끄고 싶으면 false)
+  "workers_dev": true,
+  // 버전마다 생기는 미리보기 주소는 끈다. 같은 DB를 쓰는 다른 주소가 생기지 않게 해서 로그인 주소를 하나로 유지
+  "preview_urls": false,
 
   // 서버 코드 시작 파일 (TypeScript는 wrangler가 알아서 변환)
   "main": "src/index.ts",
@@ -24,8 +31,9 @@
   "compatibility_flags": ["nodejs_compat"],
 
   // 화면 파일. 요청 주소에 맞는 파일이 있으면 서버 코드를 거치지 않고 바로 내보낸다
+  //  Vite(@cloudflare/vite-plugin)가 빌드할 때 web/ 의 결과물로 채운다 (vite.config.js)
   "assets": {
-    "directory": "./knowledge-notes",
+    "directory": "./dist/client",
     "binding": "ASSETS"
   },
 
@@ -34,22 +42,36 @@
     {
       "binding": "DB",
       "database_name": "notes-db",
-      // 처음 배포 전에 `npx wrangler d1 create notes-db` 결과로 나온 database_id로 바꾼다 (DEPLOY.md 1-2단계)
-      // (로컬 개발은 이 값이 그대로여도 동작한다)
-      "database_id": "REPLACE_WITH_D1_DATABASE_ID",
+      // `npx wrangler d1 create notes-db`로 만든 운영 DB의 id (비밀값이 아니라 공개돼도 괜찮다)
+      "database_id": "a2d4fd49-1ec6-4e99-8a69-bc5432378d07",
       "migrations_dir": "migrations"
     }
   ],
+
+  // KV 저장소 연결 (본문 이미지 · 파일 보관함 · 프로필 이미지). 코드에서는 env.BLOBS 로 쓴다
+  //  무료 플랜 그대로(결제 수단 없이) 쓸 수 있다. 무료 한도: 저장 1GB, 쓰기·삭제 하루 1,000번, 읽기 하루 10만 번, 값 하나 25MB
+  //  키: img/<id> (본문 이미지), file/<userId>/<id> (파일 보관함), av/<id> (프로필 이미지)
+  //  처음 한 번: `npx wrangler kv namespace create notes-blobs` → 나온 id를 아래에 넣는다
+  //  로컬(npm run dev)에서는 wrangler가 컴퓨터 안에 가짜 저장소를 만들어 주므로 따로 할 일이 없다
+  "kv_namespaces": [
+    { "binding": "BLOBS", "id": "9f6d07a2b22f4a63a1344c5ce94c8b5c" }
+  ],
+
+  // 정리 작업 시각 (UTC 기준 매일 18:17 = 한국 시간 새벽 3:17). src/jobs/cleanup.ts
+  "triggers": { "crons": ["17 18 * * *"] },
 
   // 환경 변수 (공개돼도 괜찮은 값만). 코드에서는 env.이름 으로 쓴다
   "vars": {
     // 비밀번호 해시(PBKDF2) 반복 횟수. 무료 플랜 CPU 한도에 맞춘 값. 유료 플랜이면 100000까지 올려도 된다
     "PASSWORD_ITERATIONS": "50000",
     // 비워 두면 접속한 주소를 그대로 쓴다. 내 도메인을 연결했다면 "https://memo.example.com" 처럼 고정하는 것을 권장
-    "BETTER_AUTH_URL": ""
+    "BETTER_AUTH_URL": "",
+    // 비밀번호 재설정 메일의 보내는 사람. Resend에서 인증한 도메인의 주소여야 한다 (예: "Notes <no-reply@example.com>")
+    //  Resend API 키는 비밀값: npx wrangler secret put RESEND_API_KEY  (없으면 비밀번호 찾기 기능이 꺼진다)
+    "MAIL_FROM": "Notes <onboarding@resend.dev>"
   },
 
-  // 비밀값 BETTER_AUTH_SECRET 은 여기(=GitHub에 올라가는 파일)에 쓰지 않는다
+  // 비밀값 BETTER_AUTH_SECRET, RESEND_API_KEY 는 여기(=GitHub에 올라가는 파일)에 쓰지 않는다
   //  - 로컬: .dev.vars 파일 (Git에서 제외됨)
   //  - 배포: npx wrangler secret put BETTER_AUTH_SECRET
 

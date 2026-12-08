@@ -12,9 +12,16 @@ node_modules/
 .env.*
 
 # 편집기·도구 개인 설정
-.claude/
+# .claude/ 는 올린다 (launch.json 등 공유 설정). 개인 설정 파일만 뺀다
+.claude/settings.local.json
 .vscode/
 .idea/
 *.log
 .DS_Store
 Thumbs.db
+
+# 로컬 테스트 계정 정보 (npm run seed:local 이 만든다)
+.test-account
+
+# Vite 빌드 결과 (npm run build로 다시 만듦)
+dist/

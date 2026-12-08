@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notes</title>
+<!-- 탭 아이콘 · 홈 화면 아이콘: 로고와 같은 얼굴 사진 (public/favicon.png 64px, apple-touch-icon.png 180px) -->
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/src/styles/index.css">
+</head>
+<body class="locked">
+
+<!-- React가 그리는 곳: 위쪽 navbar, 페이지들(src/App.tsx).
+     notes 화면(아래 .app)은 React가 시작하면 이 안의 자리(NotesPage)로 옮겨진다 -->
+<div id="root"></div>
+
+<!-- notes 화면 (기존 코드 src/app/ 이 직접 다룬다). 처음에는 숨겨 두고, React의 NotesPage가 자기 자리로 옮기면서 보여 준다 -->
+<div class="app" hidden>
+  <aside class="sidebar">
+    <div class="side-top">
+      <div class="search">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="search" class="field" type="search" placeholder="검색" autocomplete="off" aria-label="notes 검색">
+      </div>
+      <button class="icon-btn" id="newGroupBtn" aria-label="새 그룹" title="새 그룹">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v5M9.5 13.5h5"/></svg>
+      </button>
+      <button class="icon-btn primary" id="newBtn" aria-label="새 note" title="새 note">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </div>
+    <nav class="note-list" id="noteList" aria-label="notes 목록"></nav>
+    <div class="side-foot">
+      <div class="side-row">
+        <button class="side-trash" id="trashBtn" title="휴지통 (지운 notes는 30일 동안 보관)">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>
+          휴지통<span class="cnt"></span>
+        </button>
+        <button class="side-trash" id="cloudBtn" title="파일 보관함: 파일을 올려 두고 다른 기기에서 내려받기" hidden>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 8.5a4 4 0 0 1-.5 9.5z"/><path d="M12 15v-5M9.5 12.5 12 10l2.5 2.5"/></svg>
+          파일 보관함
+        </button>
+      </div>
+      <button class="acct" id="acctBtn" aria-haspopup="menu" aria-expanded="false">
+        <span class="avatar" id="acctAvatar"></span>
+        <span class="acct-text"><span class="acct-name" id="acctName"></span><span class="acct-sub" id="acctSub"></span></span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 15 5-5 5 5"/></svg>
+      </button>
+      <input type="file" id="importFile" accept="application/json,.json" hidden>
+    </div>
+    <div class="side-resizer" id="sideResizer" role="separator" aria-orientation="vertical" aria-label="목록 너비 조절" title="끌어서 너비 조절 · 두 번 눌러 원래대로"></div>
+  </aside>
+
+  <main class="main" id="main"></main>
+</div>
+
+<div class="pop" id="pop" hidden></div>
+<div class="img-sel" id="imgSel" hidden>
+  <div class="img-bar" id="imgBar">
+    <span class="pct" id="imgPct"></span><span class="sep"></span>
+    <button type="button" data-imgw="25">25%</button>
+    <button type="button" data-imgw="50">50%</button>
+    <button type="button" data-imgw="75">75%</button>
+    <button type="button" data-imgw="100">100%</button>
+    <button type="button" data-imgw="0" title="원래 크기 (용지 너비를 넘으면 너비에 맞춤)">원래 크기</button>
+    <span class="sep"></span>
+    <button type="button" data-imgw="del" title="이미지 삭제 (Delete)">삭제</button>
+  </div>
+  <span class="h nw" data-dir="-1"></span><span class="h ne" data-dir="1"></span>
+  <span class="h sw" data-dir="-1"></span><span class="h se" data-dir="1"></span>
+</div>
+<div class="menu" id="ctxMenu" role="menu" hidden></div>
+<div class="dlg-wrap" id="dlg" hidden>
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgMsg">
+    <p class="dlg-msg" id="dlgMsg"></p>
+    <input class="field dlg-input" id="dlgInput" autocomplete="off">
+    <div class="dlg-actions">
+      <button class="btn" data-dlg="cancel">취소</button>
+      <button class="btn primary" data-dlg="ok">확인</button>
+    </div>
+  </div>
+</div>
+<div class="share-page" id="sharePage" hidden></div>
+<input type="file" id="imgFile" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
+<div id="metrics" aria-hidden="true">
+  <div id="measure" class="paper-flow"></div>
+  <div id="measureH"></div>
+  <div id="measureW"></div>
+</div>
+<div id="printRoot"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script type="module" src="/src/main.tsx"></script>
+</body>
+</html>
