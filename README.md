@@ -30,9 +30,9 @@ notes/
 ├─ web/                      화면 (Vite가 빌드해서 dist/client로)
 │  ├─ index.html             화면 뼈대 (HTML): #root(React) + notes 화면(.app)
 │  ├─ src/main.tsx           시작점: notes 코드(app/index.js) 실행 → React 그리기
-│  ├─ src/App.tsx            navbar + 주소별 페이지 (/ = notes, /market = 중고거래)
+│  ├─ src/App.tsx            navbar + 주소별 페이지 (/ = notes, /s/:token = 공유 화면)
 │  ├─ src/components/        React 공용 부품 (TopNav)
-│  ├─ src/pages/             React 페이지 (NotesPage = notes 화면 감싸기, MarketPage)
+│  ├─ src/pages/             React 페이지 (NotesPage = notes 화면 감싸기)
 │  ├─ src/app/               notes 앱 (편집기 · 쪽 나눔 · 목록 · 창 …, 기능별 파일. 파일마다 맨 위에 설명)
 │  ├─ src/app/bridge.js      React ↔ notes 코드 연결 (보이기 · 숨기기 · 지금 페이지 알리기)
 │  ├─ src/styles/            CSS (base · layout · sheet · nav · responsive · print)

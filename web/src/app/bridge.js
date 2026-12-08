@@ -7,7 +7,7 @@
  *
  *  - 기존 코드는 화면 요소(#main, #noteList …)를 처음 불러올 때 찾아서 기억한다.
  *    그래서 notes 화면(.app)은 지우거나 새로 만들지 않고, 자리만 옮기고 숨기거나 보여 준다.
- *  - 지금 어느 페이지인지는 document.body.dataset.page 로 알린다 ('notes' | 'market' | 'share').
+ *  - 지금 어느 페이지인지는 document.body.dataset.page 로 알린다 ('notes' | 'share').
  *    기존 단축키 코드(core/global-events.js)는 'notes'가 아니면 아무것도 하지 않는다.
  * ========================================================================== */
 import { hideImgSel, pop } from './editor/image-resize.js';
@@ -21,7 +21,7 @@ export const notesRoot = /** @type {HTMLElement} */ (document.querySelector('.ap
 
 /**
  * 지금 페이지를 기존 코드에 알린다. React가 주소가 바뀔 때마다 부른다.
- * @param {'notes' | 'market' | 'share'} page
+ * @param {'notes' | 'share'} page
  */
 export function setCurrentPage(page) {
   document.body.dataset.page = page;

@@ -22,12 +22,6 @@ body.share-mode .topnav { display: none; }
 }
 .topnav-links a:hover { color: var(--text); }
 .topnav-links a[aria-current="page"] { color: var(--text); border-bottom-color: var(--accent); font-weight: 650; }
-/* 링크 옆 알림 배지 "+2" (중고거래 새 글 수) */
-.topnav-badge {
-  margin-left: 6px; min-width: 22px; height: 18px; padding: 0 6px; border-radius: 999px;
-  display: inline-grid; place-items: center; background: var(--accent); color: #fff;
-  font-size: 11px; font-weight: 800; line-height: 1;
-}
 
 /* navbar 아래를 채운다 (예전에는 화면 전체 높이) */
 .app, .route-page { height: calc(100vh - var(--nav-h)); height: calc(100dvh - var(--nav-h)); }
