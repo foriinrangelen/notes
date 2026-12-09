@@ -3,7 +3,9 @@
 이 파일은 이전 Claude Code 세션이 끝나도 다음 세션이 같은 맥락으로 이어서 일할 수 있도록 정리한 인수인계 문서다.
 Claude Code는 이 폴더에서 세션을 열면 이 파일을 자동으로 읽는다. 내용이 실제 코드와 다르면 **코드가 맞다** — 확인 후 이 파일도 고친다.
 
-마지막 갱신: 2026-12-09 (중고거래 페이지 · TanStack Query 전부 삭제(브랜치 `chore/remove-market`), Dependabot PR #1 · #2 머지. 그 전: Ctrl+A = 지금 줄만 선택 → 한 번 더 전체 — PR #16. 그 전 브랜치 `feature/code-blocks`: 제목 끝 Enter → 일반 문단, ``` 코드 칸 + Bash · TypeScript 색칠 · 복사 버튼, 편집 중 임시 저장, 검색어 강조, 여러 기기 저장 충돌 경고, 커서 줄 회색 바탕, 제목 위 여백 없앰 — PR #15, 2026-12-08 배포. 그 전: PR #11~#14 배포)
+> **2026-12-09: 사용자가 Claude 계정을 바꿨다.** 이전 계정의 대화 기록 · 메모리는 새 계정에서 이어지지 않는다고 보고, 필요한 맥락은 전부 이 파일에 옮겨 두었다(메모리 폴더는 비어 있었다). 새 계정의 첫 세션은 **13장 "계정 · PC가 바뀌었을 때"의 첫 확인**부터 한다.
+
+마지막 갱신: 2026-12-09 (main = 운영 배포본, 열린 브랜치 · PR 없음. 최근: PR #16 Ctrl+A 줄 선택, PR #17 중고거래 페이지 · TanStack Query 전부 삭제, Dependabot #1 · #2 GitHub Actions v7, PR #18 문서. 1장에 '구조 한눈에' 추가)
 
 ---
 
@@ -14,6 +16,10 @@ Claude Code는 이 폴더에서 세션을 열면 이 파일을 자동으로 읽�
 - **저장소:** GitHub `foriinrangelen/notes` (사용자가 **비공개**로 바꿈). 기본 브랜치 `main`.
 - **로컬 폴더:** `C:\Users\SAMSUNG\Desktop\notes` (Windows, PowerShell 기본 + Git Bash 사용 가능)
 - **버전:** `package.json` 1.0.0, 태그는 아직 없음.
+- **구조 한눈에** (2026-12-09 사용자에게 설명한 내용):
+  - **워커 하나에 화면 + API를 같이 배포**한다. `wrangler.jsonc`의 `assets`(= `dist/client`, Vite가 만든 React 빌드)와 `main`(= `src/index.ts`, Hono API). 요청 주소에 맞는 파일이 있으면 코드 실행 없이 파일을 내보내고, 없으면(`/api/*`, `/img/*`, `/av/*`, `/s/:token`) 워커 코드가 처리한다. 화면은 `fetch('/api/...')`(같은 주소, `credentials: 'same-origin'`)로 부른다 → CORS · 쿠키 SameSite 설정이 필요 없고 `npm run deploy` 한 번에 둘 다 바뀐다. 따로 배포로 바꾸면 API 주소 환경 변수 · `credentials: 'include'` · Hono `cors()` · Better Auth `trustedOrigins` · SameSite=None · `sameOrigin` CSRF 검사 수정이 필요하다.
+  - **`package.json` · `node_modules`는 하나**(화면 · 서버 공용). 각 빌드가 import한 것만 담는다(화면 JS에 better-auth · drizzle 없음, 서버 묶음에 react 없음). 타입 검사 설정만 둘: 루트 `tsconfig.json`(서버) · `web/tsconfig.json`(화면).
+  - **사용자 단위 멀티테넌시**: DB · KV를 모두 함께 쓰고 사용자 데이터 테이블마다 `user_id`(주인, `onDelete: cascade`) 칸, 조회 · 수정은 항상 로그인 세션의 userId 조건. KV 키 `file/<userId>/…`, IndexedDB `u:<userId>`. 조직 · 워크스페이스 개념은 없다(팀 기능을 넣으면 `workspace_id`를 더할 자리).
 
 ## 2. 사용자와 일하는 규칙 (꼭 지킬 것)
 
@@ -30,6 +36,9 @@ Claude Code는 이 폴더에서 세션을 열면 이 파일을 자동으로 읽�
    생성한 계정 정보를 채팅에 다시 적지 않는다. 사용자의 이메일 등 개인정보를 외부 요청에 넣지 않는다.
 6. **결제 · 계정 설정은 사용자가 직접.** (예: R2 활성화에는 결제 수단 등록이 필요해서 KV로 바꿨다 → 9장)
 7. 사용자가 고르게 할 일(방법 선택, 커밋 여부 등)이 있으면 답 끝에 질문 하나로 묻는다.
+   - 사용자 말투 예: "커밋푸쉬배포ㄱㄱ" = 브랜치 커밋 → 푸시 → PR → CI 통과 → 머지 → main pull → 배포 → 운영 확인까지 한 번에. "머지까지"면 배포는 하지 않고 끝에 배포할지 묻는다.
+   - 개념 질문(구조 · 배포 방식 · 멀티테넌시 등)에는 일반론보다 **이 프로젝트의 실제 파일 · 줄 번호 · 코드 조각**으로 설명하고, 비교 표를 곁들인다(사용자가 "내 현재 코드로 예시"를 원함).
+   - 사용자가 짧게 오타 섞어 쓴다("claude.me" = CLAUDE.md, "디펜다봇" = Dependabot). 뜻이 분명하면 되묻지 않는다.
 8. **새 화면 조각은 처음부터 React로** (2026-12-04 사용자가 규칙으로 정함): 창 · 메뉴 · 버튼 묶음 · 페이지 같은 새 UI는 `web/src/notes-ui/`(notes 안) 또는 `pages/` · `components/`에 .tsx로 만들고, 기존 코드와는 알림판(`app/ui/react-slots.js`) · `legacy.ts`로만 연결한다(9장 "React로 옮기기"). 기존 JS에 두는 것은 편집기 · 쪽 나눔 · 캐러셀 · 출력처럼 **편집기 핵심에 붙는 동작**뿐. 기존 JS의 작은 버그 수정은 그 자리에서 고쳐도 된다.
 
 ## 3. 기술 스택
@@ -120,12 +129,13 @@ npm run dev                             # http://localhost:8787
 - Claude 데스크톱 앱에서는 Bash로 서버를 띄우지 말고 **preview_start `{name: "knowledge-notes"}`** 를 쓴다 (`.claude/launch.json`: `node node_modules/vite/bin/vite.js`, 화면을 고치면 바로 반영).
   빌드 결과(배포될 파일 그대로)를 보려면 `npm run build` 후 **`{name: "knowledge-notes (build)"}`** (vite preview, 같은 8787 포트라 dev를 먼저 끈다). 서비스 워커 · 오프라인 시험은 이쪽에서.
 - `wrangler.jsonc`의 바인딩을 바꾸면 미리보기 서버를 **껐다 켜야** 한다 (preview_stop → preview_start).
+- 이 PC에서 다른 프로그램(`g2b-proxy.mjs`, 사용자의 다른 작업 — 끄지 말 것)이 8787을 잡고 있을 때가 있다. 그러면 preview_start가 "8788 배정"이라고 하지만 vite 로그는 8787이고, 8788 탭은 열리지 않는다 → **`http://localhost:8787/`로 navigate**하면 된다(2026-12-09).
 - 정리 작업 시험: `http://localhost:8787/cdn-cgi/handler/scheduled` (예전 `/__scheduled`는 vite에서 안 됨).
 
 ### 6-2. 로컬 계정
-- 사용자가 요청해서 만든 로컬 **admin** 계정으로 미리보기에 로그인돼 있다 (비밀번호는 사용자가 안다 — 채팅에 적지 말 것).
+- 사용자가 요청해서 만든 로컬 **admin** 계정이 있다 (비밀번호는 사용자가 안다 — 채팅에 적지 말 것). 2026-12-09에는 세션이 끝나 미리보기가 로그인 화면이었다 → admin으로 다시 로그인하지 말고 아래처럼 임시 계정으로 시험.
 - `npm run seed:local`은 `tester` 계정을 만들고 `.test-account`(Git 제외)에 정보를 저장, 예시 notes를 넣는다.
-- 이전 세션이 API 시험용으로 만든 `kvtest…` 임시 계정 2개가 로컬 DB에 있다 (지워도 됨).
+- 이전 세션들이 시험용으로 만든 임시 계정이 로컬 DB에 있다: `kvtest…` 2개, `selt…` 1개 (지워도 됨). 새로 만들 때는 미리보기 페이지에서 `fetch('/api/auth/sign-up/email', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Requested-With': 'knotes'}, body: JSON.stringify({email, password, name, username})})` — 값은 JS에서 무작위로 만들고 채팅에 적지 않는다. 가입하면 바로 로그인된다(새로 고침).
 
 ### 6-3. 검사
 ```powershell
@@ -251,8 +261,8 @@ $env:CI = "true"; npm run deploy   # 타입 검사 → vite build → 운영 D1 
 | PR #8 (bd12e1d) | 마크다운 편집 제거 · 빠른 제목 · 내어쓰기 · 표 머리글 열 · 편집 기록(Ctrl+Z) · 문단 스타일 고르기 제거 · 여백/줄 간격 위치 이동 · 머리글/바닥글 창 정리 |
 | PR #9 | 첫 화면 = 로그인, 쪽 보기(보기 [캐러셀 / 아래로] · 편집 [캐러셀 / 한 장으로], 기본 캐러셀), 보던 장에서 편집 시작 · 돌아오기, 좁은 화면 한 장으로 편집 점선 |
 | PR #10 | 편집 방식이 보기 방식을 따름 (아래로 보기 → 한 장으로 편집, 하나의 설정 `knotes.pageView`) |
-| `feature/vite-split` 624ed99 (머지 전) | 프론트 1단계: Vite로 빌드 · 화면 코드를 모듈 48개로 나눔(동작 그대로) · 위쪽 navbar + `/market` 자리 · 서비스 워커가 빌드 파일 캐시 |
-| `feature/vite-split` (커밋 전) | 프론트 2단계: React 19 + React Router(App.tsx · TopNav · pages/), notes는 `<Activity>` + bridge.js로 감싸기, router.js 삭제, web/tsconfig.json, 프론트 파일마다 설명 주석, 오프라인 표시 버그 수정(보낼 변경이 없으면 연결 확인 후 지움), `/market` 모아보기 화면(키워드 탭 · 숨긴 글 · NEW · 자동 새로 고침 · 카드/목록 · 원문 링크, 새 글 기준 서버 저장, 가짜 API, 공식 로고), navbar NOTES · 중고거래 +N 배지, ④ 시작: 버전 기록 · 공유 링크 창 · 휴지통 화면 React로(notes-ui/, 알림판 react-slots.js), 써 보며 찾은 버그 수정(휴지통 화면에서 오른쪽 클릭 삭제 시 목록 안 바뀜 · 다른 페이지로 갈 때 창 닫기(hideNotes) · 버전 기록 미리보기가 창 크기를 안 따름 · 좁은 화면 .tb-title 한 글자씩 줄바꿈), 좁은 화면 막대 넘침 수정(⋯ 더보기 메뉴, container query 860px, 휴지통 막대 짧은 글자, 목록 화면 minmax(0, 1fr)), 화면 확대/축소(page/zoom.js, 오른쪽 아래 [− 100% +] · Ctrl+휠), ④ 계속: 파일 보관함 · 프로필 이미지 · 머리글/바닥글 창 · 화면 크기 버튼 · ⋯ 메뉴 React로(예전 HTML 창 #modal 삭제, 알림판 zoom · menu 자리), 계정 메뉴 · 로그인 화면 React로(알림판 auth 자리, #auth · #acctMenu 삭제) |
+| PR #11 `feature/vite-split` (1) | 프론트 1단계: Vite로 빌드 · 화면 코드를 모듈 48개로 나눔(동작 그대로) · 위쪽 navbar + `/market` 자리 · 서비스 워커가 빌드 파일 캐시 |
+| PR #11 `feature/vite-split` (2) | 프론트 2단계: React 19 + React Router(App.tsx · TopNav · pages/), notes는 `<Activity>` + bridge.js로 감싸기, router.js 삭제, web/tsconfig.json, 프론트 파일마다 설명 주석, 오프라인 표시 버그 수정(보낼 변경이 없으면 연결 확인 후 지움), `/market` 모아보기 화면(키워드 탭 · 숨긴 글 · NEW · 자동 새로 고침 · 카드/목록 · 원문 링크, 새 글 기준 서버 저장, 가짜 API, 공식 로고), navbar NOTES · 중고거래 +N 배지, ④ 시작: 버전 기록 · 공유 링크 창 · 휴지통 화면 React로(notes-ui/, 알림판 react-slots.js), 써 보며 찾은 버그 수정(휴지통 화면에서 오른쪽 클릭 삭제 시 목록 안 바뀜 · 다른 페이지로 갈 때 창 닫기(hideNotes) · 버전 기록 미리보기가 창 크기를 안 따름 · 좁은 화면 .tb-title 한 글자씩 줄바꿈), 좁은 화면 막대 넘침 수정(⋯ 더보기 메뉴, container query 860px, 휴지통 막대 짧은 글자, 목록 화면 minmax(0, 1fr)), 화면 확대/축소(page/zoom.js, 오른쪽 아래 [− 100% +] · Ctrl+휠), ④ 계속: 파일 보관함 · 프로필 이미지 · 머리글/바닥글 창 · 화면 크기 버튼 · ⋯ 메뉴 React로(예전 HTML 창 #modal 삭제, 알림판 zoom · menu 자리), 계정 메뉴 · 로그인 화면 React로(알림판 auth 자리, #auth · #acctMenu 삭제) |
 
 | PR #12 | 글자 크기 · 줄 간격을 키보드로 직접 입력 (Enter · Esc · ↑ ↓, ▾ 목록 유지), 줄 간격 범위 1.0~3.0, 여백 · 줄 간격 · 글자 크기 칸 새 디자인(알약 칸, 세 칸 모두 − / +), 새 note 줄 간격 기본값 1.7 → 1.3 |
 
@@ -266,11 +276,12 @@ $env:CI = "true"; npm run deploy   # 타입 검사 → vite build → 운영 D1 
 
 | PR #17 | 중고거래 페이지 전부 삭제(MarketPage · pages/market/ · features.ts · market.css · public/logos/ · navbar 배지 · 서버 PAGES '/market'), TanStack Query 제거 |
 | PR #1 · #2 (Dependabot) | GitHub Actions `actions/checkout` · `actions/setup-node` v4 → v7 |
+| PR #18 | CLAUDE.md 배포 기록 |
 
 PR #17(중고거래 삭제) · Dependabot #1 · #2까지 2026-12-09 운영에 배포됨.
-프론트 전환 계획(사용자와 합의, 2026-12-04): ① Vite로 파일 나누기(완료) → ② React 19 + React Router 도입, notes 화면은 감싸서 `/`(완료, 커밋 전) → ④ notes의 창 · 목록을 차례로 React로(시작함). (③ `/market` 중고거래 페이지는 2026-12-09 사용자 요청으로 **전부 삭제** — 당근 · 번개장터 약관이 크롤러 수집을 금지하고 중고나라도 정보 복제를 금지해서 자동 수집이 어려웠다. 다시 만들자고 하면 이 점부터 말할 것.) 편집기는 직접 만든 지금 코드를 유지(Tiptap · Lexical 쓰지 않음), CSS도 지금 그대로(Tailwind는 쓴다면 초기화 끄고 새 화면에만).
+프론트 전환 계획(사용자와 합의, 2026-12-04): ① Vite로 파일 나누기(완료) → ② React 19 + React Router 도입, notes 화면은 감싸서 `/`(완료, PR #11) → ④ notes의 창 · 목록을 차례로 React로(시작함). (③ `/market` 중고거래 페이지는 2026-12-09 사용자 요청으로 **전부 삭제** — 당근 · 번개장터 약관이 크롤러 수집을 금지하고 중고나라도 정보 복제를 금지해서 자동 수집이 어려웠다. 다시 만들자고 하면 이 점부터 말할 것.) 편집기는 직접 만든 지금 코드를 유지(Tiptap · Lexical 쓰지 않음), CSS도 지금 그대로(Tailwind는 쓴다면 초기화 끄고 새 화면에만).
 
-## 11. 남은 일 · 보류 목록 (사용자가 시키면, 2026-12-04 정리)
+## 11. 남은 일 · 보류 목록 (사용자가 시키면, 2026-12-09 정리)
 
 **B. 진행 중인 계획**
 - ④ React로 옮기기 다음 후보: note 목록(알림 붙은 저장소 도입). 창 · 휴지통 · 화면 크기 버튼 · ⋯ 메뉴 · 계정 메뉴 · 로그인 화면은 끝남.
@@ -304,3 +315,34 @@ PR #17(중고거래 삭제) · Dependabot #1 · #2까지 2026-12-09 운영에 �
 - `npm install` 때 npm 11이 esbuild · workerd의 설치 스크립트를 막았다는 경고를 낸다(`npm install-scripts ls`). 지금은 없어도 잘 돈다. 허용 여부는 사용자 결정.
 - Workers 무료 플랜: 요청 본문 100MB, 메모리 128MB → 파일 보관함 25MB는 메모리에 받아서 KV에 넣는다.
 - 바인딩을 바꾸면 `npm run cf-typegen`으로 `worker-configuration.d.ts`를 다시 만든다 (선택 비밀값 타입은 `src/env.d.ts`).
+
+## 13. 계정 · PC가 바뀌었을 때 (새 세션 첫 확인)
+
+### 13-1. 무엇이 어디에 묶여 있나
+| 계정 | 묶여 있는 것 | 바뀌면 |
+|---|---|---|
+| **Claude** (2026-12-09 바뀜) | 대화 기록 · 메모리(`C:\Users\SAMSUNG\.claude\projects\C--Users-SAMSUNG-Desktop-notes\`) | 이 파일(저장소에 있음)만 믿는다. 예전 대화는 이어지지 않는다. 할 일은 11장, 규칙은 2장 |
+| **GitHub** `foriinrangelen` | 비공개 저장소 `foriinrangelen/notes`, PR · CI. 이 PC의 `gh`가 keyring으로 로그인돼 있었다 | 다른 GitHub 계정이면 저장소 주인이 협업자로 초대해야 push · PR 가능. `gh auth login`은 사용자가 직접 |
+| **Cloudflare** (서브도메인 `kyyyy8629`) | 워커 `notes`, D1 `notes-db`, KV `notes-blobs`, 비밀값 `BETTER_AUTH_SECRET`. 이 PC의 wrangler가 OAuth로 로그인돼 있었다 | 다른 Cloudflare 계정이면 배포 불가 + 운영 데이터가 옛 계정에 남는다 → 옮기기는 큰 작업(D1 export/import, KV 복사, 비밀값 다시 넣기, 주소 바뀜 — 11장 D "워커 주소 변경"). 사용자와 먼저 상의 |
+
+계정 정보(이메일, 비밀번호, 토큰)는 이 파일 · 채팅 · 커밋에 적지 않는다. 로그인은 사용자가 직접 한다.
+
+### 13-2. 첫 세션에서 할 일 (읽기만, 바꾸지 않음)
+```powershell
+git status; git branch -a; git log --oneline -5   # main 깨끗한지, 남은 브랜치 (2026-12-09 기준: main 하나, 열린 PR 없음)
+gh auth status                                   # GitHub 로그인 · 계정 이름
+npx wrangler whoami                              # Cloudflare 로그인 (계정 이름만 보고, 이메일은 채팅에 옮기지 않기)
+Test-Path .dev.vars; Test-Path .wrangler/state    # 로컬 비밀값 · 로컬 DB가 있는지
+curl.exe -s https://notes.kyyyy8629.workers.dev/api/config   # 운영 살아 있나 → {"passwordReset":false,"images":true,"files":true}
+```
+- 로그인이 안 돼 있으면 사용자에게 `gh auth login` / `npx wrangler login`을 **직접** 하라고 안내한다(대신 하지 않음).
+- 그다음 preview_start `{name: "knowledge-notes"}`로 미리보기를 켜서 화면이 뜨는지 본다(6-1, 포트 함정 포함).
+
+### 13-3. 같은 PC면 그대로 있는 것 / 새 PC면 다시 만들 것
+- **같은 PC(이 Windows 사용자)**: 폴더 `C:\Users\SAMSUNG\Desktop\notes`, `node_modules`, `.dev.vars`, 로컬 D1 · KV(`.wrangler/state`, admin · 임시 계정과 그 notes), `.test-account`, gh · wrangler 로그인 모두 그대로다.
+- **새 PC**: `gh repo clone foriinrangelen/notes` → `npm install` → `Copy-Item .dev.vars.example .dev.vars`(로컬용 `BETTER_AUTH_SECRET`은 새 무작위 값이면 됨, 운영 값과 달라도 됨) → `npm run db:migrate:local` → `npm run seed:local`(tester 계정 + 예시 notes). 로컬 admin 계정 · 로컬 notes는 옮겨지지 않는다(운영 데이터와 무관). 배포하려면 `npx wrangler login`(사용자).
+
+### 13-4. 2026-12-09 계정 바꿀 때의 상태
+- main = 운영 배포본(PR #17 · Dependabot #1 · #2까지 배포, PR #18 · 이 문서 갱신은 문서만이라 배포 불필요). 열린 브랜치 · PR 없음, 진행 중인 코드 작업 없음.
+- 마지막 대화 내용: Ctrl+A 줄 선택 추가 · 배포, 중고거래 페이지 삭제(약관 때문 — 9장 · 10장), 구조 설명(1장 "구조 한눈에").
+- 다음 할 일 후보는 11장(B: note 목록 React로, C: 사용자 결정만 남은 것들). 사용자가 시키기 전에는 시작하지 않는다.
