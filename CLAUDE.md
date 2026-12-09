@@ -3,6 +3,8 @@
 이 파일은 이전 Claude Code 세션이 끝나도 다음 세션이 같은 맥락으로 이어서 일할 수 있도록 정리한 인수인계 문서다.
 Claude Code는 이 폴더에서 세션을 열면 이 파일을 자동으로 읽는다. 내용이 실제 코드와 다르면 **코드가 맞다** — 확인 후 이 파일도 고친다.
 
+> **2026-12-09: 사용자가 Claude 계정을 바꿨다.** 이전 계정의 대화 기록 · 메모리는 새 계정에서 이어지지 않는다고 보고, 필요한 맥락은 전부 이 파일에 옮겨 두었다(메모리 폴더는 비어 있었다). 새 계정의 첫 세션은 **13장 "계정 · PC가 바뀌었을 때"의 첫 확인**부터 한다.
+
 마지막 갱신: 2026-12-09 (main = 운영 배포본, 열린 브랜치 · PR 없음. 최근: PR #16 Ctrl+A 줄 선택, PR #17 중고거래 페이지 · TanStack Query 전부 삭제, Dependabot #1 · #2 GitHub Actions v7, PR #18 문서. 1장에 '구조 한눈에' 추가)
 
 ---
@@ -34,6 +36,9 @@ Claude Code는 이 폴더에서 세션을 열면 이 파일을 자동으로 읽�
    생성한 계정 정보를 채팅에 다시 적지 않는다. 사용자의 이메일 등 개인정보를 외부 요청에 넣지 않는다.
 6. **결제 · 계정 설정은 사용자가 직접.** (예: R2 활성화에는 결제 수단 등록이 필요해서 KV로 바꿨다 → 9장)
 7. 사용자가 고르게 할 일(방법 선택, 커밋 여부 등)이 있으면 답 끝에 질문 하나로 묻는다.
+   - 사용자 말투 예: "커밋푸쉬배포ㄱㄱ" = 브랜치 커밋 → 푸시 → PR → CI 통과 → 머지 → main pull → 배포 → 운영 확인까지 한 번에. "머지까지"면 배포는 하지 않고 끝에 배포할지 묻는다.
+   - 개념 질문(구조 · 배포 방식 · 멀티테넌시 등)에는 일반론보다 **이 프로젝트의 실제 파일 · 줄 번호 · 코드 조각**으로 설명하고, 비교 표를 곁들인다(사용자가 "내 현재 코드로 예시"를 원함).
+   - 사용자가 짧게 오타 섞어 쓴다("claude.me" = CLAUDE.md, "디펜다봇" = Dependabot). 뜻이 분명하면 되묻지 않는다.
 8. **새 화면 조각은 처음부터 React로** (2026-12-04 사용자가 규칙으로 정함): 창 · 메뉴 · 버튼 묶음 · 페이지 같은 새 UI는 `web/src/notes-ui/`(notes 안) 또는 `pages/` · `components/`에 .tsx로 만들고, 기존 코드와는 알림판(`app/ui/react-slots.js`) · `legacy.ts`로만 연결한다(9장 "React로 옮기기"). 기존 JS에 두는 것은 편집기 · 쪽 나눔 · 캐러셀 · 출력처럼 **편집기 핵심에 붙는 동작**뿐. 기존 JS의 작은 버그 수정은 그 자리에서 고쳐도 된다.
 
 ## 3. 기술 스택
@@ -310,3 +315,34 @@ PR #17(중고거래 삭제) · Dependabot #1 · #2까지 2026-12-09 운영에 �
 - `npm install` 때 npm 11이 esbuild · workerd의 설치 스크립트를 막았다는 경고를 낸다(`npm install-scripts ls`). 지금은 없어도 잘 돈다. 허용 여부는 사용자 결정.
 - Workers 무료 플랜: 요청 본문 100MB, 메모리 128MB → 파일 보관함 25MB는 메모리에 받아서 KV에 넣는다.
 - 바인딩을 바꾸면 `npm run cf-typegen`으로 `worker-configuration.d.ts`를 다시 만든다 (선택 비밀값 타입은 `src/env.d.ts`).
+
+## 13. 계정 · PC가 바뀌었을 때 (새 세션 첫 확인)
+
+### 13-1. 무엇이 어디에 묶여 있나
+| 계정 | 묶여 있는 것 | 바뀌면 |
+|---|---|---|
+| **Claude** (2026-12-09 바뀜) | 대화 기록 · 메모리(`C:\Users\SAMSUNG\.claude\projects\C--Users-SAMSUNG-Desktop-notes\`) | 이 파일(저장소에 있음)만 믿는다. 예전 대화는 이어지지 않는다. 할 일은 11장, 규칙은 2장 |
+| **GitHub** `foriinrangelen` | 비공개 저장소 `foriinrangelen/notes`, PR · CI. 이 PC의 `gh`가 keyring으로 로그인돼 있었다 | 다른 GitHub 계정이면 저장소 주인이 협업자로 초대해야 push · PR 가능. `gh auth login`은 사용자가 직접 |
+| **Cloudflare** (서브도메인 `kyyyy8629`) | 워커 `notes`, D1 `notes-db`, KV `notes-blobs`, 비밀값 `BETTER_AUTH_SECRET`. 이 PC의 wrangler가 OAuth로 로그인돼 있었다 | 다른 Cloudflare 계정이면 배포 불가 + 운영 데이터가 옛 계정에 남는다 → 옮기기는 큰 작업(D1 export/import, KV 복사, 비밀값 다시 넣기, 주소 바뀜 — 11장 D "워커 주소 변경"). 사용자와 먼저 상의 |
+
+계정 정보(이메일, 비밀번호, 토큰)는 이 파일 · 채팅 · 커밋에 적지 않는다. 로그인은 사용자가 직접 한다.
+
+### 13-2. 첫 세션에서 할 일 (읽기만, 바꾸지 않음)
+```powershell
+git status; git branch -a; git log --oneline -5   # main 깨끗한지, 남은 브랜치 (2026-12-09 기준: main 하나, 열린 PR 없음)
+gh auth status                                   # GitHub 로그인 · 계정 이름
+npx wrangler whoami                              # Cloudflare 로그인 (계정 이름만 보고, 이메일은 채팅에 옮기지 않기)
+Test-Path .dev.vars; Test-Path .wrangler/state    # 로컬 비밀값 · 로컬 DB가 있는지
+curl.exe -s https://notes.kyyyy8629.workers.dev/api/config   # 운영 살아 있나 → {"passwordReset":false,"images":true,"files":true}
+```
+- 로그인이 안 돼 있으면 사용자에게 `gh auth login` / `npx wrangler login`을 **직접** 하라고 안내한다(대신 하지 않음).
+- 그다음 preview_start `{name: "knowledge-notes"}`로 미리보기를 켜서 화면이 뜨는지 본다(6-1, 포트 함정 포함).
+
+### 13-3. 같은 PC면 그대로 있는 것 / 새 PC면 다시 만들 것
+- **같은 PC(이 Windows 사용자)**: 폴더 `C:\Users\SAMSUNG\Desktop\notes`, `node_modules`, `.dev.vars`, 로컬 D1 · KV(`.wrangler/state`, admin · 임시 계정과 그 notes), `.test-account`, gh · wrangler 로그인 모두 그대로다.
+- **새 PC**: `gh repo clone foriinrangelen/notes` → `npm install` → `Copy-Item .dev.vars.example .dev.vars`(로컬용 `BETTER_AUTH_SECRET`은 새 무작위 값이면 됨, 운영 값과 달라도 됨) → `npm run db:migrate:local` → `npm run seed:local`(tester 계정 + 예시 notes). 로컬 admin 계정 · 로컬 notes는 옮겨지지 않는다(운영 데이터와 무관). 배포하려면 `npx wrangler login`(사용자).
+
+### 13-4. 2026-12-09 계정 바꿀 때의 상태
+- main = 운영 배포본(PR #17 · Dependabot #1 · #2까지 배포, PR #18 · 이 문서 갱신은 문서만이라 배포 불필요). 열린 브랜치 · PR 없음, 진행 중인 코드 작업 없음.
+- 마지막 대화 내용: Ctrl+A 줄 선택 추가 · 배포, 중고거래 페이지 삭제(약관 때문 — 9장 · 10장), 구조 설명(1장 "구조 한눈에").
+- 다음 할 일 후보는 11장(B: note 목록 React로, C: 사용자 결정만 남은 것들). 사용자가 시키기 전에는 시작하지 않는다.
